@@ -1,0 +1,17 @@
+{
+  "name": "mikrotik-captive-portal",
+  "version": "1.0.0",
+  "description": "Customizable Canva-like External Captive Portal for MikroTik",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@fontsource/be-vietnam-pro": "^5.3.0",
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/playfair-display": "^5.3.0",
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "multer": "^1.4.5-lts.1"
+  }
+}

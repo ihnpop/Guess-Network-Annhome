@@ -1,0 +1,65 @@
+{
+  "pageSettings": {
+    "title": "Chào mừng quý khách đến với Wi-Fi",
+    "backgroundColor": "#0f172a",
+    "backgroundImage": "",
+    "overlayOpacity": 0.4,
+    "deviceFrame": "mobile"
+  },
+  "elements": [
+    {
+      "id": "el_header_logo",
+      "type": "image",
+      "src": "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=600&q=80",
+      "width": "100%",
+      "height": "180px",
+      "borderRadius": "16px",
+      "objectFit": "cover",
+      "marginBottom": "20px"
+    },
+    {
+      "id": "el_title",
+      "type": "text",
+      "content": "MIỄN PHÍ TRUY CẬP WI-FI",
+      "fontSize": "22px",
+      "fontWeight": "800",
+      "textColor": "#38bdf8",
+      "textAlign": "center",
+      "marginBottom": "8px"
+    },
+    {
+      "id": "el_subtitle",
+      "type": "text",
+      "content": "Tốc độ cao • Không giới hạn dung lượng",
+      "fontSize": "14px",
+      "fontWeight": "400",
+      "textColor": "#94a3b8",
+      "textAlign": "center",
+      "marginBottom": "24px"
+    },
+    {
+      "id": "el_connect_btn",
+      "type": "login_button",
+      "label": "⚡ KẾT NỐI INTERNET NGAY",
+      "mode": "trial",
+      "backgroundColor": "#2563eb",
+      "textColor": "#ffffff",
+      "borderRadius": "12px",
+      "padding": "16px",
+      "fontSize": "16px",
+      "fontWeight": "700",
+      "targetUrl": "https://google.com",
+      "marginBottom": "16px"
+    },
+    {
+      "id": "el_footer_note",
+      "type": "text",
+      "content": "Bằng việc bấm kết nối, bạn đồng ý với Điều khoản sử dụng của cửa hàng.",
+      "fontSize": "11px",
+      "fontWeight": "400",
+      "textColor": "#64748b",
+      "textAlign": "center",
+      "marginBottom": "0px"
+    }
+  ]
+}
