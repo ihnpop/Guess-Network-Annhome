@@ -59,6 +59,7 @@
       <div class="tabs" role="tablist" aria-label="Bảng công cụ">
         <button role="tab" id="tab-add" aria-controls="pane-add" aria-selected="true" class="tab"><span data-icon="grid"></span>Thành phần</button>
         <button role="tab" id="tab-layers" aria-controls="pane-layers" aria-selected="false" class="tab" tabindex="-1"><span data-icon="layers"></span>Lớp</button>
+        <button role="tab" id="tab-auth" aria-controls="pane-auth" aria-selected="false" class="tab" tabindex="-1"><span data-icon="shield"></span>Xác thực</button>
         <button role="tab" id="tab-page" aria-controls="pane-page" aria-selected="false" class="tab" tabindex="-1"><span data-icon="palette"></span>Trang</button>
       </div>
 
@@ -67,13 +68,18 @@
         <div class="palette" id="palette"></div>
         <div class="dropzone-hint">
           <span data-icon="upload"></span>
-          <span>Kéo file ảnh từ máy tính thả thẳng vào khung xem trước để thêm ảnh.</span>
+          <span>Kéo file ảnh hoặc video từ máy tính thả thẳng vào khung xem trước để thêm.</span>
         </div>
       </section>
 
       <section role="tabpanel" id="pane-layers" aria-labelledby="tab-layers" class="pane" hidden>
         <p class="pane-hint">Kéo để sắp xếp thứ tự hiển thị.</p>
         <ol class="layers" id="layers"></ol>
+      </section>
+
+      <section role="tabpanel" id="pane-auth" aria-labelledby="tab-auth" class="pane" hidden>
+        <p class="pane-hint">Chọn điều kiện để khách <strong>tự động kết nối Wi-Fi</strong>.</p>
+        <div id="authControls"></div>
       </section>
 
       <section role="tabpanel" id="pane-page" aria-labelledby="tab-page" class="pane" hidden>
@@ -110,6 +116,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   <input type="file" id="filePicker" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden>
+  <input type="file" id="videoPicker" accept="video/mp4,video/webm" hidden>
 
   <script src="/js/portal-render.js"></script>
   <script src="/js/admin.js"></script>

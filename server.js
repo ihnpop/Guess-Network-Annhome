@@ -80,20 +80,23 @@ app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html' }))
 // Font tự host (khách chưa đăng nhập không truy cập được Google Fonts)
 app.use('/fonts', express.static(path.join(__dirname, 'node_modules', '@fontsource'), { maxAge: '30d' }));
 
-// ---------- Upload ảnh ----------
-const ALLOWED = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg'];
+// ---------- Upload ảnh & video ----------
+const ALLOWED_EXT = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.mp4', '.webm'];
 const upload = multer({
   storage: multer.diskStorage({
     destination: (req, file, cb) => cb(null, uploadsDir),
     filename: (req, file, cb) => {
       const ext = path.extname(file.originalname).toLowerCase();
-      cb(null, `img_${Date.now()}_${Math.round(Math.random() * 1e6)}${ext}`);
+      const prefix = file.mimetype.startsWith('video/') ? 'vid_' : 'img_';
+      cb(null, `${prefix}${Date.now()}_${Math.round(Math.random() * 1e6)}${ext}`);
     }
   }),
-  limits: { fileSize: Number(process.env.MAX_UPLOAD_BYTES) || 5 * 1024 * 1024 },
+  limits: { fileSize: Number(process.env.MAX_UPLOAD_BYTES) || 50 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    const ok = ALLOWED.includes(path.extname(file.originalname).toLowerCase()) && file.mimetype.startsWith('image/');
-    cb(ok ? null : new Error('Chỉ chấp nhận file ảnh (PNG, JPG, WEBP, GIF, SVG)'), ok);
+    const ext = path.extname(file.originalname).toLowerCase();
+    const isMedia = file.mimetype.startsWith('image/') || file.mimetype.startsWith('video/');
+    const ok = ALLOWED_EXT.includes(ext) && isMedia;
+    cb(ok ? null : new Error('Chỉ chấp nhận file ảnh (PNG, JPG, WEBP, GIF) hoặc video (MP4, WEBM)'), ok);
   }
 });
 
@@ -114,6 +117,18 @@ app.post('/api/config', requireAdmin, (req, res) => {
   if (!cfg || typeof cfg !== 'object' || !Array.isArray(cfg.elements) || typeof cfg.pageSettings !== 'object') {
     return res.status(400).json({ error: 'Cấu hình không hợp lệ' });
   }
+
+  // Kiểm tra điều kiện bắt buộc: nếu chọn xác thực Xem video thì trên trang phải có khối video có nguồn phát
+  const gate = cfg.pageSettings.authGate || {};
+  if (gate.mode === 'video') {
+    const hasValidVideo = cfg.elements.some((el) => el && el.type === 'video' && String(el.src || '').trim().length > 0);
+    if (!hasValidVideo) {
+      return res.status(400).json({
+        error: 'Chế độ xác thực "Xem video" yêu cầu phải có ít nhất 1 khối Video (đã có file video) trên trang!'
+      });
+    }
+  }
+
   try {
     const tmp = CONFIG_FILE + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(cfg, null, 2), 'utf-8');
@@ -127,10 +142,10 @@ app.post('/api/config', requireAdmin, (req, res) => {
 app.post('/api/upload', requireAdmin, (req, res) => {
   upload.single('image')(req, res, (err) => {
     if (err) {
-      const msg = err.code === 'LIMIT_FILE_SIZE' ? 'Ảnh vượt quá 5MB' : err.message;
+      const msg = err.code === 'LIMIT_FILE_SIZE' ? 'File vượt quá dung lượng tối đa (50MB)' : err.message;
       return res.status(400).json({ error: msg });
     }
-    if (!req.file) return res.status(400).json({ error: 'Không tìm thấy file ảnh' });
+    if (!req.file) return res.status(400).json({ error: 'Không tìm thấy file tải lên' });
     res.json({ success: true, url: `/uploads/${req.file.filename}` });
   });
 });

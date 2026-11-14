@@ -9,7 +9,14 @@
     "cardColor": "#0F1C3F",
     "cardOpacity": 0.8,
     "accent": "#E2C27A",
-    "maxWidth": 640
+    "maxWidth": 408,
+    "authGate": {
+      "mode": "countdown",
+      "countdownSeconds": 10,
+      "videoReq": "full",
+      "videoSeconds": 15,
+      "targetUrl": "https://www.annhome.vn/"
+    }
   },
   "elements": [
     {
@@ -41,7 +48,7 @@
     {
       "id": "el_subtitle",
       "type": "text",
-      "content": "Internet tốc độ cao, miễn phí trong suốt thời gian bạn ở đây.",
+      "content": "Để kết nối wifi bạn hãy xem hết video",
       "font": "body",
       "fontSize": 15,
       "fontWeight": "400",
@@ -77,7 +84,7 @@
       "align": "center",
       "letterSpacing": 0,
       "uppercase": false,
-      "marginBottom": 0
+      "marginBottom": 14
     }
   ]
 }

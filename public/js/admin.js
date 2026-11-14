@@ -67,6 +67,7 @@
   var TYPE_META = {
     text: { name: 'Văn bản', icon: 'type' },
     image: { name: 'Hình ảnh', icon: 'image' },
+    video: { name: 'Video', icon: 'video', gold: true },
     login_button: { name: 'Nút kết nối', icon: 'wifi', gold: true },
     voucher_form: { name: 'Ô đăng nhập', icon: 'ticket', gold: true },
     link_button: { name: 'Nút liên kết', icon: 'link' },
@@ -81,8 +82,11 @@
     { key: 'paragraph', name: 'Đoạn văn', icon: 'type', make: function () {
       return { type: 'text', content: 'Nhấp đúp để sửa nội dung đoạn văn này.', font: 'body', fontSize: 15, fontWeight: '400', color: '#CBD5E1', align: 'center', letterSpacing: 0, uppercase: false, marginBottom: 16 };
     } },
-    { key: 'image', name: 'Hình ảnh', icon: 'image', upload: true, make: function () {
+    { key: 'image', name: 'Hình ảnh', icon: 'image', upload: 'image', make: function () {
       return { type: 'image', src: '/assets/quiet-signal-hero.png', alt: '', height: 168, radius: 16, fit: 'cover', marginBottom: 20 };
+    } },
+    { key: 'video', name: 'Video quảng cáo', icon: 'video', gold: true, upload: 'video', make: function () {
+      return { type: 'video', src: '', poster: '', height: 210, radius: 16, fit: 'cover', autoplay: true, muted: true, controls: true, marginBottom: 20 };
     } },
     { key: 'login', name: 'Nút kết nối', icon: 'wifi', gold: true, make: function () {
       return { type: 'login_button', label: 'Kết nối Wi-Fi', icon: 'wifi', mode: 'trial', username: '', password: '', targetUrl: '', variant: 'solid', bg: '#E2C27A', color: '#0B1530', radius: 14, marginBottom: 16 };
@@ -122,6 +126,7 @@
     switch (e.type) {
       case 'text': s = e.content; break;
       case 'image': s = e.alt || 'Hình ảnh'; break;
+      case 'video': s = e.src ? e.src.split('/').pop() : 'Video quảng cáo'; break;
       case 'login_button': case 'link_button': s = e.label; break;
       case 'voucher_form': s = e.mode === 'userpass' ? 'Tài khoản + mật khẩu' : (e.label || 'Mã voucher'); break;
       case 'divider': s = e.label || 'Đường kẻ'; break;
@@ -160,6 +165,7 @@
     updateHistoryButtons();
     if (opts.inspector) renderInspector();
     if (opts.page) renderPageControls();
+    if (opts.auth || opts.page) renderAuthControls();
   }
 
   function undo() {
@@ -404,7 +410,7 @@
       fileDepth = 0; fileDrop.hidden = true;
       var at = dropIndex < 0 ? els().length : dropIndex;
       clearDrop();
-      var files = Array.prototype.filter.call(ev.dataTransfer.files || [], function (f) { return /^image\//.test(f.type); });
+      var files = Array.prototype.filter.call(ev.dataTransfer.files || [], function (f) { return /^(image|video)\//.test(f.type); });
       if (files.length) { uploadAndInsert(files, at); return; }
       var newKey = ev.dataTransfer.getData('text/x-portal-new');
       if (newKey) { addElement(preset(newKey).make(), at); return; }
@@ -479,7 +485,8 @@
         h('span', { class: 'tool-name', text: p.name })
       ]);
       b.addEventListener('click', function () {
-        if (p.upload) pickImage(function (url) { var o = p.make(); o.src = url; addElement(o); });
+        if (p.upload === 'image') pickImage(function (url) { var o = p.make(); o.src = url; addElement(o); });
+        else if (p.upload === 'video') pickVideo(function (url) { var o = p.make(); o.src = url; addElement(o); });
         else addElement(p.make());
       });
       b.addEventListener('dragstart', function (ev) {
@@ -554,6 +561,7 @@
         document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
       });
       if (tab.id === 'tab-page') renderPageControls();
+      if (tab.id === 'tab-auth') renderAuthControls();
     }
     tabs.forEach(function (t, i) {
       t.addEventListener('click', function () { activate(t); });
@@ -709,6 +717,17 @@
         }
         break;
       }
+      case 'video': {
+        wrap.appendChild(h('div', { class: 'ctl-label' }, [h('span', { text: spec.label })]));
+        var vThumb = h('span', { class: 'upload-thumb' }, [ico('video')]);
+        var vTile = h('button', { type: 'button', class: 'upload-tile' }, [
+          vThumb,
+          h('span', null, [h('b', { text: value ? 'Thay video khác' : 'Tải video lên' }), h('span', { text: 'MP4, WEBM · tối đa 50MB' })])
+        ]);
+        vTile.addEventListener('click', function () { pickVideo(function (url) { onChange(url, true); }); });
+        wrap.appendChild(vTile);
+        break;
+      }
     }
     if (spec.hint) {
       var hint = typeof spec.hint === 'function' ? spec.hint(obj) : spec.hint;
@@ -768,6 +787,23 @@
           { key: 'height', type: 'range', label: 'Chiều cao', min: 40, max: 420, step: 2, unit: 'px', default: 168 },
           { key: 'radius', type: 'range', label: 'Bo góc', min: 0, max: 48, unit: 'px', default: 16 },
           { key: 'fit', type: 'seg', label: 'Cách lấp đầy', default: 'cover', options: [['cover', 'Phủ kín'], ['contain', 'Vừa khung']] }
+        ] }
+      ];
+    },
+    video: function () {
+      return [
+        { title: 'Nguồn Video', controls: [
+          { key: 'src', type: 'video', label: 'File video quảng cáo' },
+          { key: 'src', type: 'text', label: 'Hoặc đường dẫn video nội bộ', placeholder: '/uploads/vid_....mp4' },
+          { key: 'poster', type: 'image', label: 'Ảnh bìa chờ (Poster)', allowNone: true }
+        ] },
+        { title: 'Hiển thị & Phát', controls: [
+          { key: 'height', type: 'range', label: 'Chiều cao khung video', min: 100, max: 460, step: 2, unit: 'px', default: 210 },
+          { key: 'radius', type: 'range', label: 'Bo góc', min: 0, max: 40, unit: 'px', default: 16 },
+          { key: 'fit', type: 'seg', label: 'Cách lấp đầy', default: 'cover', options: [['cover', 'Phủ kín'], ['contain', 'Vừa khung']] },
+          { key: 'autoplay', type: 'toggle', label: 'Tự động phát khi mở trang' },
+          { key: 'muted', type: 'toggle', label: 'Tắt tiếng mặc định (để iOS/Android cho phép tự phát)' },
+          { key: 'controls', type: 'toggle', label: 'Hiện thanh điều khiển video' }
         ] }
       ];
     },
@@ -913,6 +949,104 @@
     root.appendChild(buildGroups(PAGE_SPECS, state.config.pageSettings, function (key, v, rerender) { updatePage(key, v, rerender); }));
   }
 
+  var AUTH_MODES = [
+    { key: 'none', title: 'Mặc định (Bấm nút / Voucher)', desc: 'Khách tự bấm nút Kết nối hoặc nhập mã voucher như truyền thống.', icon: 'wifi' },
+    { key: 'countdown', title: 'Đếm ngược (Countdown Portal)', desc: 'Hiển thị bộ đếm thời gian; khi về 0s sẽ tự động kết nối Wi-Fi.', icon: 'clock' },
+    { key: 'scroll', title: 'Cuộn trang (Scroll-to-Unlock)', desc: 'Khách cuộn xem hết nội dung xuống cuối trang sẽ tự động kết nối.', icon: 'scroll' },
+    { key: 'video', title: 'Xem Video (Forced Video Ad)', desc: 'Bắt buộc có video trên trang; khách xem đủ thời lượng sẽ tự động kết nối.', icon: 'video' }
+  ];
+
+  function updateGate(key, val, rerender) {
+    commit(function (c) {
+      c.pageSettings.authGate = PortalRender.normalizeGate(c.pageSettings.authGate);
+      c.pageSettings.authGate[key] = val;
+    }, { key: 'gate:' + key, auth: rerender });
+  }
+
+  function hasVideoOnPage() {
+    return els().some(function (e) { return e.type === 'video' && String(e.src || '').trim().length > 0; });
+  }
+
+  function renderAuthControls() {
+    var root = $('#authControls');
+    if (!root || $('#pane-auth').hidden) return;
+    root.innerHTML = '';
+
+    var gate = PortalRender.normalizeGate(state.config.pageSettings.authGate);
+    state.config.pageSettings.authGate = gate;
+
+    var cards = h('div', { class: 'gate-cards', role: 'radiogroup', 'aria-label': 'Hình thức xác thực' });
+    AUTH_MODES.forEach(function (m) {
+      var active = gate.mode === m.key;
+      var cardBtn = h('button', {
+        type: 'button',
+        class: 'gate-card',
+        role: 'radio',
+        'aria-checked': String(active),
+        onclick: function () { updateGate('mode', m.key, true); }
+      }, [
+        h('span', { class: 'gate-card-ico' }, [ico(m.icon)]),
+        h('span', { class: 'gate-card-body' }, [
+          h('b', { text: m.title }),
+          h('span', { text: m.desc })
+        ]),
+        h('span', { class: 'gate-radio-dot', 'aria-hidden': 'true' })
+      ]);
+      cards.appendChild(cardBtn);
+    });
+    root.appendChild(cards);
+
+    if (gate.mode === 'countdown') {
+      root.appendChild(buildGroups([
+        { title: 'Thiết lập Đếm ngược', controls: [
+          { key: 'countdownSeconds', type: 'range', label: 'Số giây chờ', min: 3, max: 60, step: 1, unit: 's', default: 10 },
+          { key: 'targetUrl', type: 'text', label: 'Trang đích sau khi tự kết nối', placeholder: 'Để trống = trang khách định vào' }
+        ] }
+      ], gate, function (k, v, r) { updateGate(k, v, r); }));
+    } else if (gate.mode === 'scroll') {
+      root.appendChild(buildGroups([
+        { title: 'Thiết lập Cuộn trang', controls: [
+          { key: 'targetUrl', type: 'text', label: 'Trang đích sau khi tự kết nối', placeholder: 'Để trống = trang khách định vào',
+            hint: 'Mẹo: Hãy thêm nhiều ảnh hoặc nội dung trên trang để khách cuộn xem từ trên xuống đáy.' }
+        ] }
+      ], gate, function (k, v, r) { updateGate(k, v, r); }));
+    } else if (gate.mode === 'video') {
+      if (!hasVideoOnPage()) {
+        var warn = h('div', { class: 'gate-warn' }, [
+          ico('alert'),
+          h('div', null, [
+            h('div', { text: 'Chưa có khối Video nào (đã tải file) trên trang!' }),
+            h('button', {
+              type: 'button',
+              class: 'btn btn-primary btn-block',
+              text: '+ Tải Video lên & Thêm vào trang ngay',
+              onclick: function () {
+                pickVideo(function (url) {
+                  var o = preset('video').make();
+                  o.src = url;
+                  addElement(o, 0);
+                  renderAuthControls();
+                });
+              }
+            })
+          ])
+        ]);
+        root.appendChild(warn);
+      }
+
+      root.appendChild(buildGroups([
+        { title: 'Thiết lập Xem Video', controls: [
+          { key: 'videoReq', type: 'seg', label: 'Điều kiện mở khóa', rerender: true, default: 'full',
+            options: [['full', 'Xem hết 100%'], ['seconds', 'Xem tối thiểu X giây']] },
+          { key: 'videoSeconds', type: 'range', label: 'Số giây phải xem', min: 3, max: 120, step: 1, unit: 's', default: 15,
+            show: function (g) { return g.videoReq === 'seconds'; } },
+          { key: 'targetUrl', type: 'text', label: 'Trang đích sau khi tự kết nối', placeholder: 'Để trống = trang khách định vào',
+            hint: 'Khách sẽ không thể tua nhanh qua phần video chưa xem.' }
+        ] }
+      ], gate, function (k, v, r) { updateGate(k, v, r); }));
+    }
+  }
+
   // ---------------------------------------------------------------- upload
   var picker = $('#filePicker');
   var pickCb = null;
@@ -925,25 +1059,40 @@
   });
   function pickImage(cb) { pickCb = cb; picker.click(); }
 
+  var vPicker = $('#videoPicker');
+  var vPickCb = null;
+  vPicker.addEventListener('change', function () {
+    var f = vPicker.files[0];
+    vPicker.value = '';
+    if (!f || !vPickCb) return;
+    var cb = vPickCb; vPickCb = null;
+    upload(f).then(cb).catch(function () {});
+  });
+  function pickVideo(cb) { vPickCb = cb; vPicker.click(); }
+
   function upload(file) {
-    if (!/^image\//.test(file.type)) { toast('File không phải ảnh', 'error'); return Promise.reject(); }
-    if (file.size > 5 * 1024 * 1024) { toast('Ảnh vượt quá 5MB, hãy nén nhỏ lại', 'error'); return Promise.reject(); }
-    toast('Đang tải ảnh lên…', 'loading');
+    var isVideo = /^video\//.test(file.type);
+    var isImage = /^image\//.test(file.type);
+    if (!isImage && !isVideo) { toast('Chỉ hỗ trợ file ảnh hoặc video (MP4/WEBM)', 'error'); return Promise.reject(); }
+    var maxBytes = isVideo ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
+    if (file.size > maxBytes) { toast(isVideo ? 'Video vượt quá 50MB' : 'Ảnh vượt quá 10MB', 'error'); return Promise.reject(); }
+    toast(isVideo ? 'Đang tải video lên…' : 'Đang tải ảnh lên…', 'loading');
     var fd = new FormData();
     fd.append('image', file);
     return fetch('/api/upload', { method: 'POST', body: fd, credentials: 'same-origin' })
-      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Tải ảnh thất bại'); return d; }); })
-      .then(function (d) { toast('Đã tải ảnh lên'); return d.url; })
-      .catch(function (err) { toast(err.message || 'Tải ảnh thất bại', 'error'); throw err; });
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Tải file thất bại'); return d; }); })
+      .then(function (d) { toast(isVideo ? 'Đã tải video lên' : 'Đã tải ảnh lên'); return d.url; })
+      .catch(function (err) { toast(err.message || 'Tải file thất bại', 'error'); throw err; });
   }
 
   function uploadAndInsert(files, at) {
     files.reduce(function (p, f, k) {
       return p.then(function () {
         return upload(f).then(function (url) {
-          var o = preset('image').make();
+          var isVideo = /^video\//.test(f.type);
+          var o = preset(isVideo ? 'video' : 'image').make();
           o.src = url;
-          o.alt = f.name.replace(/\.[^.]+$/, '');
+          if (!isVideo) o.alt = f.name.replace(/\.[^.]+$/, '');
           addElement(o, at + k);
         });
       });
@@ -970,6 +1119,12 @@
   var saving = false;
   function save() {
     if (saving) return;
+    var gate = PortalRender.normalizeGate(state.config.pageSettings.authGate);
+    if (gate.mode === 'video' && !hasVideoOnPage()) {
+      toast('Chế độ "Xem Video" yêu cầu phải có ít nhất 1 khối Video (đã có file) trên trang!', 'error');
+      document.getElementById('tab-auth').click();
+      return;
+    }
     saving = true;
     var btn = $('#saveBtn');
     var html = btn.innerHTML;
