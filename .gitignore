@@ -1,0 +1,14 @@
+node_modules/
+design/fonts/
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+skill/
+design/
+.env
+.env.*
+!.env.example
+.env
+.env.*
+!.env.example

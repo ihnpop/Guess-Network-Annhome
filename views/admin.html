@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Portal Studio — Thiết kế trang Wi-Fi</title>
+  <link rel="stylesheet" href="/fonts/inter/400.css">
+  <link rel="stylesheet" href="/fonts/inter/500.css">
+  <link rel="stylesheet" href="/fonts/inter/600.css">
+  <link rel="stylesheet" href="/fonts/playfair-display/400.css">
+  <link rel="stylesheet" href="/fonts/playfair-display/600.css">
+  <link rel="stylesheet" href="/fonts/playfair-display/700.css">
+  <link rel="stylesheet" href="/fonts/be-vietnam-pro/400.css">
+  <link rel="stylesheet" href="/fonts/be-vietnam-pro/500.css">
+  <link rel="stylesheet" href="/fonts/be-vietnam-pro/600.css">
+  <link rel="stylesheet" href="/fonts/be-vietnam-pro/700.css">
+  <link rel="stylesheet" href="/css/portal.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+  <a class="skip" href="#inspector">Bỏ qua tới bảng thuộc tính</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="#0B1530"/>
+        <path d="M8 19.5a11 11 0 0 1 16 0M11 22.5a6.5 6.5 0 0 1 10 0" fill="none" stroke="#E2C27A" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="16" cy="25" r="1.6" fill="#E2C27A"/>
+      </svg>
+      <div>
+        <div class="brand-name">Portal Studio</div>
+        <div class="save-state" id="saveState" aria-live="polite"><span class="dot"></span><span class="txt">Đã lưu</span></div>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <div class="seg" role="radiogroup" aria-label="Chế độ xem trước">
+        <button type="button" role="radio" aria-checked="true" data-device="mobile" class="seg-btn" title="Điện thoại">
+          <span data-icon="smartphone"></span><span>Điện thoại</span>
+        </button>
+        <button type="button" role="radio" aria-checked="false" data-device="desktop" class="seg-btn" title="Máy tính">
+          <span data-icon="monitor"></span><span>Máy tính</span>
+        </button>
+      </div>
+      <div class="divider-v" aria-hidden="true"></div>
+      <button type="button" class="icon-btn" id="undoBtn" aria-label="Hoàn tác (Ctrl+Z)" title="Hoàn tác (Ctrl+Z)"><span data-icon="undo"></span></button>
+      <button type="button" class="icon-btn" id="redoBtn" aria-label="Làm lại (Ctrl+Y)" title="Làm lại (Ctrl+Y)"><span data-icon="redo"></span></button>
+    </div>
+
+    <div class="topbar-actions">
+      <a class="btn btn-ghost" href="/" target="_blank" rel="noopener"><span data-icon="eye"></span><span>Xem trang khách</span></a>
+      <button type="button" class="btn btn-primary" id="saveBtn"><span data-icon="save"></span><span>Lưu &amp; xuất bản</span></button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- LEFT -->
+    <aside class="panel panel-left" aria-label="Công cụ">
+      <div class="tabs" role="tablist" aria-label="Bảng công cụ">
+        <button role="tab" id="tab-add" aria-controls="pane-add" aria-selected="true" class="tab"><span data-icon="grid"></span>Thành phần</button>
+        <button role="tab" id="tab-layers" aria-controls="pane-layers" aria-selected="false" class="tab" tabindex="-1"><span data-icon="layers"></span>Lớp</button>
+        <button role="tab" id="tab-page" aria-controls="pane-page" aria-selected="false" class="tab" tabindex="-1"><span data-icon="palette"></span>Trang</button>
+      </div>
+
+      <section role="tabpanel" id="pane-add" aria-labelledby="tab-add" class="pane">
+        <p class="pane-hint">Bấm để thêm, hoặc <strong>kéo thả</strong> vào khung xem trước.</p>
+        <div class="palette" id="palette"></div>
+        <div class="dropzone-hint">
+          <span data-icon="upload"></span>
+          <span>Kéo file ảnh từ máy tính thả thẳng vào khung xem trước để thêm ảnh.</span>
+        </div>
+      </section>
+
+      <section role="tabpanel" id="pane-layers" aria-labelledby="tab-layers" class="pane" hidden>
+        <p class="pane-hint">Kéo để sắp xếp thứ tự hiển thị.</p>
+        <ol class="layers" id="layers"></ol>
+      </section>
+
+      <section role="tabpanel" id="pane-page" aria-labelledby="tab-page" class="pane" hidden>
+        <div id="pageControls"></div>
+        <button type="button" class="btn btn-ghost btn-block danger-text" id="resetBtn"><span data-icon="reset"></span><span>Khôi phục mẫu mặc định</span></button>
+      </section>
+    </aside>
+
+    <!-- CANVAS -->
+    <main class="stage" id="stage" aria-label="Khung xem trước">
+      <div class="device-holder" id="deviceHolder">
+        <div class="device device--mobile" id="device">
+          <div class="device-chrome" aria-hidden="true">
+            <span class="chrome-dots"><i></i><i></i><i></i></span>
+            <span class="chrome-url">wifi.local/</span>
+          </div>
+          <div class="device-notch" aria-hidden="true"></div>
+          <div class="device-screen" id="screen"></div>
+        </div>
+      </div>
+      <div class="stage-footer">
+        <span id="zoomLabel">100%</span>
+        <span class="sep">·</span>
+        <span>Nhấp đúp vào chữ để sửa trực tiếp</span>
+      </div>
+      <div class="file-drop" id="fileDrop" hidden><span data-icon="upload"></span><span>Thả ảnh vào đây để tải lên</span></div>
+    </main>
+
+    <!-- RIGHT -->
+    <aside class="panel panel-right" id="inspector" aria-label="Thuộc tính" tabindex="-1">
+      <div id="inspectorBody"></div>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <input type="file" id="filePicker" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+
+  <script src="/js/portal-render.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

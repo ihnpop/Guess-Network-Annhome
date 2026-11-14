@@ -1,0 +1,114 @@
+{
+  "version": 2,
+  "pageSettings": {
+    "title": "Wi-Fi dành cho khách",
+    "bgColor": "#0B1530",
+    "bgImage": "/assets/quiet-signal-bg.jpg",
+    "overlay": 0.25,
+    "cardStyle": "glass",
+    "cardColor": "#0F1C3F",
+    "cardOpacity": 0.72,
+    "accent": "#E2C27A",
+    "maxWidth": 420
+  },
+  "elements": [
+    {
+      "id": "el_hero",
+      "type": "image",
+      "src": "/assets/quiet-signal-hero.png",
+      "alt": "Minh họa tín hiệu Wi-Fi",
+      "height": 168,
+      "radius": 18,
+      "fit": "cover",
+      "marginBottom": 24
+    },
+    {
+      "id": "el_eyebrow",
+      "type": "text",
+      "content": "Wi-Fi dành cho khách",
+      "font": "body",
+      "fontSize": 12,
+      "fontWeight": "600",
+      "color": "#E2C27A",
+      "align": "center",
+      "letterSpacing": 0.22,
+      "uppercase": true,
+      "marginBottom": 10
+    },
+    {
+      "id": "el_title",
+      "type": "text",
+      "content": "Chào mừng quý khách",
+      "font": "display",
+      "fontSize": 32,
+      "fontWeight": "600",
+      "color": "#F8FAFC",
+      "align": "center",
+      "letterSpacing": 0,
+      "uppercase": false,
+      "marginBottom": 10
+    },
+    {
+      "id": "el_subtitle",
+      "type": "text",
+      "content": "Internet tốc độ cao, miễn phí trong suốt thời gian bạn ở đây.",
+      "font": "body",
+      "fontSize": 15,
+      "fontWeight": "400",
+      "color": "#CBD5E1",
+      "align": "center",
+      "letterSpacing": 0,
+      "uppercase": false,
+      "marginBottom": 28
+    },
+    {
+      "id": "el_connect",
+      "type": "login_button",
+      "label": "Kết nối Wi-Fi miễn phí",
+      "icon": "wifi",
+      "mode": "trial",
+      "username": "",
+      "password": "",
+      "targetUrl": "",
+      "variant": "solid",
+      "bg": "#E2C27A",
+      "color": "#0B1530",
+      "radius": 14,
+      "marginBottom": 20
+    },
+    {
+      "id": "el_divider",
+      "type": "divider",
+      "label": "hoặc dùng mã truy cập",
+      "color": "#94A3B8",
+      "marginBottom": 20
+    },
+    {
+      "id": "el_voucher",
+      "type": "voucher_form",
+      "mode": "voucher",
+      "label": "Mã truy cập",
+      "placeholder": "Ví dụ: 8K2F-QX",
+      "btnText": "Đăng nhập",
+      "variant": "outline",
+      "bg": "#E2C27A",
+      "color": "#E2C27A",
+      "radius": 14,
+      "marginBottom": 24
+    },
+    {
+      "id": "el_footer",
+      "type": "text",
+      "content": "Bằng việc kết nối, bạn đồng ý với điều khoản sử dụng của chúng tôi.",
+      "font": "body",
+      "fontSize": 12,
+      "fontWeight": "400",
+      "color": "#94A3B8",
+      "align": "center",
+      "letterSpacing": 0,
+      "uppercase": false,
+      "marginBottom": 0
+    }
+  ]
+}
+
