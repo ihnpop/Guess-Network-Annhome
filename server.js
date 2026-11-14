@@ -4,12 +4,35 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
-const app = express();
-const PORT = process.env.PORT || 3000;
+// Tự động nạp toàn bộ biến từ file .env vào process.env
+const envPath = path.join(__dirname, '.env');
+if (typeof process.loadEnvFile === 'function' && fs.existsSync(envPath)) {
+  process.loadEnvFile(envPath);
+} else if (fs.existsSync(envPath)) {
+  const content = fs.readFileSync(envPath, 'utf-8');
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eqIdx = line.indexOf('=');
+    if (eqIdx === -1) continue;
+    const key = line.slice(0, eqIdx).trim();
+    let val = line.slice(eqIdx + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    if (process.env[key] === undefined) process.env[key] = val;
+  }
+}
 
-// Đổi tài khoản admin qua biến môi trường: ADMIN_USER / ADMIN_PASS
-const ADMIN_USER = process.env.ADMIN_USER || 'admin';
-const ADMIN_PASS = process.env.ADMIN_PASS || 'admin123';
+const app = express();
+const PORT = process.env.PORT;
+const ADMIN_USER = process.env.ADMIN_USER;
+const ADMIN_PASS = process.env.ADMIN_PASS;
+const API_KEY = process.env.API_KEY;
+
+if (!ADMIN_USER || !ADMIN_PASS) {
+  throw new Error('Thiếu ADMIN_USER hoặc ADMIN_PASS trong file .env!');
+}
 
 const dataDir = path.join(__dirname, 'data');
 const uploadsDir = path.join(__dirname, 'public', 'uploads');
@@ -27,10 +50,15 @@ if (!fs.existsSync(CONFIG_FILE)) {
   fs.writeFileSync(CONFIG_FILE, JSON.stringify(readDefault(), null, 2), 'utf-8');
 }
 
-// ---------- Basic Auth cho khu vực quản trị ----------
+// ---------- Basic Auth / API Key cho khu vực quản trị ----------
 function requireAdmin(req, res, next) {
+  const apiKeyHeader = req.headers['x-api-key'];
+  if (API_KEY && apiKeyHeader === API_KEY) return next();
+
   const header = req.headers.authorization || '';
   const [scheme, encoded] = header.split(' ');
+  if (API_KEY && scheme === 'Bearer' && encoded === API_KEY) return next();
+
   if (scheme === 'Basic' && encoded) {
     const [user, ...rest] = Buffer.from(encoded, 'base64').toString('utf-8').split(':');
     if (user === ADMIN_USER && rest.join(':') === ADMIN_PASS) return next();
@@ -40,7 +68,7 @@ function requireAdmin(req, res, next) {
 }
 
 app.use(cors());
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: process.env.JSON_LIMIT || '2mb' }));
 
 // admin.html chỉ phục vụ qua route /admin (có bảo vệ)
 app.get(['/admin', '/admin/', '/admin.html'], requireAdmin, (req, res) => {
@@ -62,7 +90,7 @@ const upload = multer({
       cb(null, `img_${Date.now()}_${Math.round(Math.random() * 1e6)}${ext}`);
     }
   }),
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { fileSize: Number(process.env.MAX_UPLOAD_BYTES) || 5 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     const ok = ALLOWED.includes(path.extname(file.originalname).toLowerCase()) && file.mimetype.startsWith('image/');
     cb(ok ? null : new Error('Chỉ chấp nhận file ảnh (PNG, JPG, WEBP, GIF, SVG)'), ok);
@@ -111,6 +139,6 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log('\n======================================================');
   console.log(' MikroTik External Captive Portal đang chạy');
   console.log(` Trang khách : http://localhost:${PORT}`);
-  console.log(` Trang admin : http://localhost:${PORT}/admin  (${ADMIN_USER} / ${ADMIN_PASS === 'admin123' ? 'admin123 - HÃY ĐỔI' : '******'})`);
+  console.log(` Trang admin : http://localhost:${PORT}/admin`);
   console.log('======================================================\n');
 });
