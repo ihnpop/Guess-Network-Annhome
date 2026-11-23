@@ -848,8 +848,9 @@
       return [
         { title: 'Nút liên kết', controls: [
           { key: 'label', type: 'text', label: 'Chữ trên nút' },
-          { key: 'href', type: 'text', label: 'Đường dẫn', placeholder: 'https:// hoặc tel:0901234567', warn: true,
-            hint: 'Khách chưa đăng nhập chỉ mở được link nếu domain nằm trong Walled Garden của MikroTik.' },
+          { key: 'href', type: 'text', label: 'Đường dẫn', placeholder: 'https:// hoặc tel:0901234567' },
+          { key: 'connectWifi', type: 'toggle', label: 'Đồng thời kết nối Wi-Fi khi bấm', default: true,
+            hint: 'Tự động cấp mạng Internet cho khách và chuyển hướng tới đường dẫn này.' },
           { key: 'icon', type: 'select', label: 'Biểu tượng', options: ICON_OPTS, default: 'external' }
         ] },
         styleGroup()

@@ -26,12 +26,22 @@
     (function () {
       // MikroTik chuyển các biến qua URL (xem mikrotik-files/login.html)
       var q = new URLSearchParams(location.search);
-      var linkLoginOnly = q.get('link-login-only') || '';
+      var linkLoginOnly = q.get('link-login-only') || 'http://10.2.20.1/login';
       var linkOrig = q.get('link-orig') || '';
       var mac = q.get('mac') || '';
       var error = q.get('error') || '';
       var root = document.getElementById('app');
       var view;
+
+      // Tự động khôi phục tham số nếu khách tự gõ trực tiếp link trần (192.168.56.1:8001)
+      if (!mac && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1' && !q.has('no_redirect')) {
+        var redirected = sessionStorage.getItem('annhome_portal_redirected');
+        if (!redirected) {
+          sessionStorage.setItem('annhome_portal_redirected', '1');
+          location.replace(linkLoginOnly || 'http://10.2.20.1/login');
+          return;
+        }
+      }
 
       function submit(action, fields) {
         var form = document.createElement('form');
@@ -57,7 +67,7 @@
 
         if (payload.kind === 'trial') {
           if (!mac) {
-            showInlineError('Không nhận diện được thiết bị. Hãy tắt rồi bật lại Wi-Fi.');
+            showInlineError('Chưa nhận diện được MAC thiết bị. Vui lòng mở trang web bất kỳ (ví dụ: http://neverssl.com) hoặc tắt/bật lại Wi-Fi.');
             return;
           }
           fields.username = 'T-' + mac;   // chuẩn Trial của MikroTik Hotspot

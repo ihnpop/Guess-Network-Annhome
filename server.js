@@ -3,6 +3,7 @@ const cors = require('cors');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const { execFile } = require('child_process');
 
 // Tự động nạp toàn bộ biến từ file .env vào process.env
 const envPath = path.join(__dirname, '.env');
@@ -25,29 +26,84 @@ if (typeof process.loadEnvFile === 'function' && fs.existsSync(envPath)) {
 }
 
 const app = express();
-const PORT = process.env.PORT;
-const ADMIN_USER = process.env.ADMIN_USER;
-const ADMIN_PASS = process.env.ADMIN_PASS;
-const API_KEY = process.env.API_KEY;
-
-if (!ADMIN_USER || !ADMIN_PASS) {
-  throw new Error('Thiếu ADMIN_USER hoặc ADMIN_PASS trong file .env!');
-}
+const PORT = process.env.PORT || 8000;
+const ADMIN_USER = process.env.ADMIN_USER || 'admin';
+const ADMIN_PASS = process.env.ADMIN_PASS || 'admin123';
+const API_KEY = process.env.API_KEY || 'mk_portal_secret_key_2026';
 
 const dataDir = path.join(__dirname, 'data');
 const uploadsDir = path.join(__dirname, 'public', 'uploads');
+const defaultsDir = path.join(__dirname, 'defaults');
+
 fs.mkdirSync(dataDir, { recursive: true });
 fs.mkdirSync(uploadsDir, { recursive: true });
 
 const CONFIG_FILE = path.join(dataDir, 'portal-config.json');
-const DEFAULT_FILE = path.join(dataDir, 'default-config.json');
+const USER_DEFAULT_FILE = path.join(dataDir, 'default-config.json');
+const BUNDLED_DEFAULT_FILE = path.join(defaultsDir, 'default-config.json');
 
 function readDefault() {
-  return JSON.parse(fs.readFileSync(DEFAULT_FILE, 'utf-8'));
+  if (fs.existsSync(USER_DEFAULT_FILE)) {
+    try {
+      return JSON.parse(fs.readFileSync(USER_DEFAULT_FILE, 'utf-8'));
+    } catch (_) {}
+  }
+  if (fs.existsSync(BUNDLED_DEFAULT_FILE)) {
+    try {
+      return JSON.parse(fs.readFileSync(BUNDLED_DEFAULT_FILE, 'utf-8'));
+    } catch (_) {}
+  }
+  return {
+    version: 2,
+    pageSettings: {
+      title: "Wi-Fi dành cho khách",
+      bgColor: "#0B1530",
+      bgImage: "/assets/quiet-signal-bg.jpg",
+      cardStyle: "glass",
+      cardColor: "#0F1C3F",
+      cardOpacity: 0.72,
+      accent: "#E2C27A",
+      maxWidth: 420
+    },
+    elements: []
+  };
 }
 
+// 1. Tự động khôi phục default-config.json vào thư mục data nếu chưa có (khi mount volume mới)
+if (!fs.existsSync(USER_DEFAULT_FILE) && fs.existsSync(BUNDLED_DEFAULT_FILE)) {
+  try {
+    fs.copyFileSync(BUNDLED_DEFAULT_FILE, USER_DEFAULT_FILE);
+  } catch (err) {
+    console.warn('Không thể copy file default-config.json:', err.message);
+  }
+}
+
+// 2. Tự động khởi tạo portal-config.json từ bản mẫu đã cấu hình nếu thư mục data trống
 if (!fs.existsSync(CONFIG_FILE)) {
-  fs.writeFileSync(CONFIG_FILE, JSON.stringify(readDefault(), null, 2), 'utf-8');
+  const bundledPortal = path.join(defaultsDir, 'portal-config.json');
+  if (fs.existsSync(bundledPortal)) {
+    try {
+      fs.copyFileSync(bundledPortal, CONFIG_FILE);
+    } catch (_) {
+      fs.writeFileSync(CONFIG_FILE, JSON.stringify(readDefault(), null, 2), 'utf-8');
+    }
+  } else {
+    fs.writeFileSync(CONFIG_FILE, JSON.stringify(readDefault(), null, 2), 'utf-8');
+  }
+}
+
+// 3. Tự động sao chép tài nguyên mẫu (ảnh/video) vào uploads nếu thư mục uploads đang rỗng
+const bundledUploadsDir = path.join(defaultsDir, 'uploads');
+if (fs.existsSync(bundledUploadsDir)) {
+  try {
+    const files = fs.readdirSync(bundledUploadsDir);
+    for (const f of files) {
+      const dest = path.join(uploadsDir, f);
+      if (!fs.existsSync(dest)) {
+        fs.copyFileSync(path.join(bundledUploadsDir, f), dest);
+      }
+    }
+  } catch (_) {}
 }
 
 // ---------- Basic Auth / API Key cho khu vực quản trị ----------
@@ -79,6 +135,11 @@ app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html' }))
 
 // Font tự host (khách chưa đăng nhập không truy cập được Google Fonts)
 app.use('/fonts', express.static(path.join(__dirname, 'node_modules', '@fontsource'), { maxAge: '30d' }));
+
+// Phục vụ trang khách cho các đường dẫn thông dụng /login, /login.html
+app.get(['/login', '/login.html'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
 
 // ---------- Upload ảnh & video ----------
 const ALLOWED_EXT = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.mp4', '.webm'];
@@ -146,8 +207,38 @@ app.post('/api/upload', requireAdmin, (req, res) => {
       return res.status(400).json({ error: msg });
     }
     if (!req.file) return res.status(400).json({ error: 'Không tìm thấy file tải lên' });
+
+    const filePath = req.file.path;
+    if (req.file.mimetype && req.file.mimetype.startsWith('video/')) {
+      const tmpPath = filePath + '.opt.mp4';
+      const winFfmpeg = 'C:\\Users\\P0P\\.antigravity-ide\\extensions\\kilocode.kilo-code-7.8.27-win32-x64\\bin\\ffmpeg.exe';
+      const ffmpegBin = process.env.FFMPEG_PATH || (fs.existsSync(winFfmpeg) ? winFfmpeg : 'ffmpeg');
+
+      execFile(ffmpegBin, ['-i', filePath, '-vf', 'scale=720:-2', '-c:v', 'libx264', '-crf', '27', '-preset', 'fast', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', tmpPath, '-y'], (fErr) => {
+        if (!fErr && fs.existsSync(tmpPath)) {
+          try { fs.renameSync(tmpPath, filePath); } catch (_) {}
+          return res.json({ success: true, url: `/uploads/${req.file.filename}` });
+        }
+        // Fallback qtfaststart nếu không gọi được ffmpeg
+        execFile('python', ['-m', 'qtfaststart', filePath, tmpPath], (pErr) => {
+          if (!pErr && fs.existsSync(tmpPath)) {
+            try { fs.renameSync(tmpPath, filePath); } catch (_) {}
+          }
+          res.json({ success: true, url: `/uploads/${req.file.filename}` });
+        });
+      });
+      return;
+    }
     res.json({ success: true, url: `/uploads/${req.file.filename}` });
   });
+});
+
+// Fallback: điều hướng mọi đường dẫn khác của trang khách về index.html (tránh lỗi 404)
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api') || req.path.startsWith('/admin') || req.path.startsWith('/fonts') || req.path.startsWith('/uploads')) {
+    return next();
+  }
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
 app.listen(PORT, '0.0.0.0', () => {

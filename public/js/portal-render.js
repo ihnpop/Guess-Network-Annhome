@@ -227,8 +227,33 @@
         href: c.href || '#', label: c.label, icon: c.icon, variant: c.variant,
         bg: c.bg, color: c.color, radius: c.radius
       }, opts);
-      if (opts.editor) btn.addEventListener('click', function (e) { e.preventDefault(); });
-      else if (/^https?:/i.test(c.href || '')) { btn.target = '_blank'; btn.rel = 'noopener'; }
+      if (opts.editor) {
+        btn.addEventListener('click', function (e) { e.preventDefault(); });
+      } else {
+        var targetHref = (c.href || '').trim();
+        var shouldConnect = c.connectWifi !== false && /^https?:/i.test(targetHref);
+        if (shouldConnect) {
+          btn.dataset.loginBtn = 'true';
+        }
+        btn.addEventListener('click', function (e) {
+          if (shouldConnect) {
+            e.preventDefault();
+            if (btn.dataset.gateLocked === 'true') return;
+            if (opts.onLogin) {
+              opts.onLogin({
+                kind: 'trial',
+                dst: targetHref,
+                button: btn
+              });
+            } else {
+              window.location.href = targetHref;
+            }
+          } else if (/^https?:/i.test(targetHref)) {
+            btn.target = '_blank';
+            btn.rel = 'noopener';
+          }
+        });
+      }
       return btn;
     },
 
@@ -479,7 +504,7 @@
       var playPromise = videoEl.play();
       if (playPromise && typeof playPromise.catch === 'function') {
         playPromise.catch(function () {
-          titleTxt.textContent = 'Bấm Phát (▶) video để tự động kết nối Wi-Fi';
+          labelTxt.textContent = 'Bấm Phát (▶) video để tự động kết nối Wi-Fi';
         });
       }
 
