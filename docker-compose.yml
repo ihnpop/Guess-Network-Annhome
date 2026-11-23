@@ -1,0 +1,18 @@
+services:
+  portal:
+    image: whitepuil/guest-network:latest
+    build: .
+    container_name: mikrotik-portal
+    restart: unless-stopped
+    ports:
+      - "8001:8000"
+      - "80:8000"
+    volumes:
+      - ./data:/app/data
+      - ./public/uploads:/app/public/uploads
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/api/config"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
