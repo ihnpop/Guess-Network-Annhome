@@ -2,6 +2,7 @@
 
 const express = require('express');
 const configService = require('../services/configService');
+const guestLogService = require('../services/guestLogService');
 const { requireAdmin } = require('../middleware/auth');
 const { createRateLimiter } = require('../middleware/security');
 const { uploadSingleImage } = require('../middleware/upload');
@@ -64,6 +65,55 @@ router.post('/upload', requireAdmin, writeLimiter, uploadSingleImage, (req, res,
     success: true,
     url: `/uploads/${req.file.filename}`
   });
+});
+
+/**
+ * List Wi-Fi Guest system logs (Admin only).
+ * Supports ?event_type=GUEST-IN|GUEST-OUT|FIREWALL|GUEST-TO-STAFF|...&q=...&limit=200
+ */
+router.get('/wifi/guest-events', requireAdmin, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const data = guestLogService.listEvents({
+    event_type: req.query.event_type,
+    q: req.query.q,
+    limit: req.query.limit
+  });
+  res.json(data);
+});
+
+/**
+ * Ingest Wi-Fi Guest events from MikroTik (/tool fetch webhook JSON or raw log line).
+ * Protected via X-API-Key, Bearer token, Basic Auth, or ?key=<API_KEY>.
+ */
+router.post('/wifi/guest-events', requireAdmin, (req, res, next) => {
+  const payload = req.body;
+  if (Array.isArray(payload)) {
+    const saved = [];
+    for (const entry of payload) {
+      const rec = guestLogService.addEvent(entry);
+      if (rec) saved.push(rec);
+    }
+    return res.status(201).json({ success: true, count: saved.length, items: saved });
+  }
+
+  const saved = guestLogService.addEvent(payload);
+  if (!saved) {
+    return next(
+      new AppError(
+        'Dữ liệu log không hợp lệ (cần event_type thuộc GUEST-IN, GUEST-OUT, GUEST-TO-STAFF, GUEST-TO-ROUTER, GUEST-BAD-PORT hoặc chuỗi raw log hợp lệ)',
+        400,
+        'INVALID_GUEST_EVENT'
+      )
+    );
+  }
+  return res.status(201).json({ success: true, item: saved });
+});
+
+/**
+ * Clear all stored Wi-Fi Guest logs (Admin only).
+ */
+router.delete('/wifi/guest-events', requireAdmin, (req, res) => {
+  res.json(guestLogService.clearEvents());
 });
 
 module.exports = router;

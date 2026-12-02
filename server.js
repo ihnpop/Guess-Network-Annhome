@@ -3,6 +3,7 @@
 const env = require('./src/config/env');
 const logger = require('./src/utils/logger');
 const { createApp } = require('./src/app');
+const guestLogService = require('./src/services/guestLogService');
 
 const app = createApp();
 
@@ -12,10 +13,12 @@ const server = app.listen(env.PORT, env.HOST, () => {
     adminUrl: `http://localhost:${env.PORT}/admin`,
     authConfiguredFromEnv: true
   });
+  guestLogService.startSyslogServer();
 });
 
 function shutdown(signal) {
   logger.info(`Received ${signal}, shutting down gracefully...`);
+  guestLogService.stopSyslogServer();
   server.close(() => {
     logger.info('HTTP server closed.');
     process.exit(0);

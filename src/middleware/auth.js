@@ -22,8 +22,8 @@ function safeEqual(a, b) {
  * 2. HTTP Basic Authentication matching env.ADMIN_USER & env.ADMIN_PASS (from .env)
  */
 function requireAdmin(req, res, next) {
-  // 1. Check X-API-Key header
-  const apiKeyHeader = req.headers['x-api-key'];
+  // 1. Check X-API-Key header or ?key= query param (convenient for MikroTik /tool fetch)
+  const apiKeyHeader = req.headers['x-api-key'] || (req.query && req.query.key);
   if (apiKeyHeader && safeEqual(apiKeyHeader, env.API_KEY)) {
     return next();
   }

@@ -6,9 +6,7 @@ design/fonts/
 Thumbs.db
 skill/
 design/
-.env
-.env.*
-!.env.example
+bin/
 .env
 .env.*
 !.env.example

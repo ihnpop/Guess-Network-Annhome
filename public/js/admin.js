@@ -32,7 +32,10 @@
     alignCenter: '<path d="M17 12H7"/><path d="M19 18H5"/><path d="M21 6H3"/>',
     alignRight: '<path d="M21 12H9"/><path d="M21 18H7"/><path d="M21 6H3"/>',
     reset: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
-    pointer: '<path d="M12.586 12.586 19 19"/><path d="M3.688 3.037a.497.497 0 0 0-.651.651l6.5 15.999a.501.501 0 0 0 .947-.062l1.569-6.083a2 2 0 0 1 1.448-1.479l6.124-1.579a.5.5 0 0 0 .063-.947z"/>'
+    pointer: '<path d="M12.586 12.586 19 19"/><path d="M3.688 3.037a.497.497 0 0 0-.651.651l6.5 15.999a.501.501 0 0 0 .947-.062l1.569-6.083a2 2 0 0 1 1.448-1.479l6.124-1.579a.5.5 0 0 0 .063-.947z"/>',
+    terminal: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+    refresh: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
+    plug: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>'
   };
 
   function ico(name) {
@@ -1037,6 +1040,149 @@
     });
   }
 
+  // ---------------------------------------------------------------- system logs modal
+  var logsTimer = null;
+  var logsSearchTimer = null;
+
+  function formatLogTime(ts) {
+    if (!ts) return '—';
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return String(ts);
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) +
+      ' · ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
+  }
+
+  function badgeClass(eventType) {
+    if (eventType === 'GUEST-IN') return 'ev-badge ev-badge--in';
+    if (eventType === 'GUEST-OUT') return 'ev-badge ev-badge--out';
+    if (eventType === 'GUEST-BAD-PORT') return 'ev-badge ev-badge--warn';
+    return 'ev-badge ev-badge--alert';
+  }
+
+  function renderLogsTable(data) {
+    var stats = data.stats || { total: 0, in: 0, out: 0, alerts: 0 };
+    $('#logStatTotal').textContent = stats.total;
+    $('#logStatIn').textContent = stats.in;
+    $('#logStatOut').textContent = stats.out;
+    $('#logStatAlert').textContent = stats.alerts;
+    $('#logsMatchedLabel').textContent = (data.matched || 0) + ' dòng';
+
+    var host = location.hostname || '<IP_SERVER>';
+    var origin = location.origin;
+    var syslogPort = data.syslogPort || 5514;
+    $('#logsSyslogPort').textContent = syslogPort;
+    $('#logsWebhookSnippet').textContent =
+      'POST ' + origin + '/api/wifi/guest-events?key=<API_KEY>\n' +
+      'Content-Type: application/json\n\n' +
+      '{\n' +
+      '  "timestamp": "2026-12-02T13:53:15+07:00",\n' +
+      '  "event_type": "GUEST-OUT",\n' +
+      '  "ip": "10.2.20.196",\n' +
+      '  "mac": "42:63:BC:A9:F9:C5",\n' +
+      '  "cause": "keepalive timeout"\n' +
+      '}';
+    $('#logsSyslogSnippet').textContent =
+      '/system logging action add name=web_log target=remote remote=' + host + ' remote-port=' + syslogPort + '\n' +
+      '/system logging add topics=script,info action=web_log\n' +
+      '/system logging add topics=firewall,info action=web_log';
+
+    var tbody = $('#logsTableBody');
+    tbody.innerHTML = '';
+    var items = data.items || [];
+    if (!items.length) {
+      tbody.appendChild(h('tr', null, [
+        h('td', { colspan: 6, class: 'logs-empty', text: 'Chưa có dữ liệu log nào khớp bộ lọc. Hãy bấm "Cách nối MikroTik" để đẩy log từ router về đây.' })
+      ]));
+      return;
+    }
+
+    items.forEach(function (ev) {
+      var tr = h('tr', null, [
+        h('td', { class: 'logs-mono', text: formatLogTime(ev.timestamp), title: ev.timestamp || '' }),
+        h('td', null, [h('span', { class: badgeClass(ev.event_type), text: ev.event_type || '—' })]),
+        h('td', { class: 'logs-mono', text: ev.mac || '—' }),
+        h('td', { class: 'logs-mono', text: ev.ip || '—' }),
+        h('td', { class: ev.cause ? 'logs-cause' : 'logs-muted', text: ev.cause || '—' }),
+        h('td', { class: ev.target ? 'logs-mono logs-target' : 'logs-muted', text: ev.target || '—' })
+      ]);
+      tbody.appendChild(tr);
+    });
+  }
+
+  function fetchLogs(silent) {
+    var type = $('#logsFilterType').value;
+    var q = $('#logsSearch').value.trim();
+    var params = new URLSearchParams();
+    if (type) params.set('event_type', type);
+    if (q) params.set('q', q);
+    params.set('limit', '300');
+
+    return fetch('/api/wifi/guest-events?' + params.toString(), { cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(renderLogsTable)
+      .catch(function () {
+        if (!silent) toast('Không tải được log hệ thống', 'error');
+      });
+  }
+
+  function stopLogsPolling() {
+    if (logsTimer) { clearInterval(logsTimer); logsTimer = null; }
+  }
+
+  function syncLogsPolling() {
+    stopLogsPolling();
+    var modal = $('#logsModal');
+    if (modal && !modal.hidden && $('#logsAutoRefresh').checked) {
+      logsTimer = setInterval(function () { fetchLogs(true); }, 5000);
+    }
+  }
+
+  function openLogsModal() {
+    $('#logsModal').hidden = false;
+    fetchLogs(false);
+    syncLogsPolling();
+  }
+
+  function closeLogsModal() {
+    $('#logsModal').hidden = true;
+    stopLogsPolling();
+  }
+
+  function setupLogsModal() {
+    var btn = $('#logsBtn');
+    if (!btn) return;
+    btn.addEventListener('click', openLogsModal);
+    $('#logsCloseBtn').addEventListener('click', closeLogsModal);
+    $('#logsModal').addEventListener('click', function (ev) {
+      if (ev.target === $('#logsModal')) closeLogsModal();
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && !$('#logsModal').hidden) closeLogsModal();
+    });
+    $('#logsRefreshBtn').addEventListener('click', function () { fetchLogs(false); });
+    $('#logsAutoRefresh').addEventListener('change', syncLogsPolling);
+    $('#logsFilterType').addEventListener('change', function () { fetchLogs(false); });
+    $('#logsSearch').addEventListener('input', function () {
+      clearTimeout(logsSearchTimer);
+      logsSearchTimer = setTimeout(function () { fetchLogs(true); }, 220);
+    });
+    $('#logsGuideBtn').addEventListener('click', function () {
+      var g = $('#logsGuide');
+      g.hidden = !g.hidden;
+    });
+    $('#logsClearBtn').addEventListener('click', function () {
+      if (!confirm('Xóa toàn bộ log Wi-Fi Guest đã lưu trên máy chủ?')) return;
+      fetch('/api/wifi/guest-events', { method: 'DELETE' })
+        .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+        .then(function () { toast('Đã xóa toàn bộ log'); fetchLogs(true); })
+        .catch(function () { toast('Không xóa được log', 'error'); });
+    });
+  }
+
   // ---------------------------------------------------------------- boot
   function normalize(cfg) {
     cfg.pageSettings = PortalRender.normalizePage(cfg.pageSettings);
@@ -1051,6 +1197,7 @@
     setupTabs();
     setupCanvasEvents();
     setupKeyboard();
+    setupLogsModal();
 
     document.querySelectorAll('[data-device]').forEach(function (b) {
       b.addEventListener('click', function () { setDevice(b.dataset.device); });

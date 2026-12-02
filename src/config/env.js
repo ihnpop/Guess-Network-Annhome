@@ -75,7 +75,11 @@ const env = {
 
   // Rate limit settings
   RATE_LIMIT_WINDOW_MS: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '60000', 10),
-  RATE_LIMIT_MAX_WRITE: parseInt(process.env.RATE_LIMIT_MAX_WRITE || '40', 10)
+  RATE_LIMIT_MAX_WRITE: parseInt(process.env.RATE_LIMIT_MAX_WRITE || '40', 10),
+
+  // MikroTik Guest Log & Syslog UDP Receiver
+  SYSLOG_PORT: parseInt(process.env.SYSLOG_PORT || '5514', 10),
+  MAX_GUEST_LOGS: parseInt(process.env.MAX_GUEST_LOGS || '2000', 10)
 };
 
 module.exports = Object.freeze(env);

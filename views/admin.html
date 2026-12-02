@@ -48,6 +48,7 @@
     </div>
 
     <div class="topbar-actions">
+      <button type="button" class="btn btn-ghost" id="logsBtn"><span data-icon="terminal"></span><span>Log hệ thống</span></button>
       <a class="btn btn-ghost" href="/" target="_blank" rel="noopener"><span data-icon="eye"></span><span>Xem trang khách</span></a>
       <button type="button" class="btn btn-primary" id="saveBtn"><span data-icon="save"></span><span>Lưu &amp; xuất bản</span></button>
     </div>
@@ -106,6 +107,96 @@
     <aside class="panel panel-right" id="inspector" aria-label="Thuộc tính" tabindex="-1">
       <div id="inspectorBody"></div>
     </aside>
+  </div>
+
+  <!-- SYSTEM LOGS MODAL -->
+  <div class="logs-backdrop" id="logsModal" role="dialog" aria-modal="true" aria-labelledby="logsModalTitle" hidden>
+    <div class="logs-dialog">
+      <header class="logs-head">
+        <div class="logs-title-wrap">
+          <span class="logs-title-ico" data-icon="terminal"></span>
+          <div>
+            <h2 class="logs-title" id="logsModalTitle">Log hệ thống Wi-Fi Guest</h2>
+            <p class="logs-sub">Đồng bộ sự kiện vào/ra và cảnh báo Firewall từ MikroTik VLAN 20</p>
+          </div>
+        </div>
+        <div class="logs-head-actions">
+          <label class="logs-live-toggle" title="Tự động tải lại mỗi 5 giây">
+            <input type="checkbox" id="logsAutoRefresh" checked>
+            <span class="live-dot"></span>
+            <span>Tự làm mới (5s)</span>
+          </label>
+          <button type="button" class="btn btn-ghost btn-sm" id="logsGuideBtn"><span data-icon="plug"></span><span>Cách nối MikroTik</span></button>
+          <button type="button" class="btn btn-ghost btn-sm" id="logsRefreshBtn"><span data-icon="refresh"></span><span>Làm mới</span></button>
+          <button type="button" class="btn btn-ghost btn-sm danger-text" id="logsClearBtn"><span data-icon="trash"></span><span>Xóa log</span></button>
+          <button type="button" class="icon-btn" id="logsCloseBtn" aria-label="Đóng"><span data-icon="x"></span></button>
+        </div>
+      </header>
+
+      <div class="logs-guide" id="logsGuide" hidden>
+        <div class="logs-guide-grid">
+          <div class="logs-guide-box">
+            <div class="logs-guide-label">Cách 1 — Webhook JSON (<code>POST /api/wifi/guest-events</code>)</div>
+            <pre class="logs-code" id="logsWebhookSnippet"></pre>
+          </div>
+          <div class="logs-guide-box">
+            <div class="logs-guide-label">Cách 2 — Đẩy Syslog UDP trực tiếp từ MikroTik (cổng <code id="logsSyslogPort">5514</code>)</div>
+            <pre class="logs-code" id="logsSyslogSnippet"></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="logs-stats">
+        <div class="log-stat">
+          <span class="log-stat-label">Tổng sự kiện</span>
+          <strong class="log-stat-val" id="logStatTotal">0</strong>
+        </div>
+        <div class="log-stat log-stat--in">
+          <span class="log-stat-label">Khách vào (GUEST-IN)</span>
+          <strong class="log-stat-val" id="logStatIn">0</strong>
+        </div>
+        <div class="log-stat log-stat--out">
+          <span class="log-stat-label">Khách ra (GUEST-OUT)</span>
+          <strong class="log-stat-val" id="logStatOut">0</strong>
+        </div>
+        <div class="log-stat log-stat--alert">
+          <span class="log-stat-label">Cảnh báo Firewall</span>
+          <strong class="log-stat-val" id="logStatAlert">0</strong>
+        </div>
+      </div>
+
+      <div class="logs-toolbar">
+        <select id="logsFilterType" class="logs-select" aria-label="Lọc theo loại sự kiện">
+          <option value="">Tất cả sự kiện</option>
+          <option value="GUEST-IN">GUEST-IN (Khách vào)</option>
+          <option value="GUEST-OUT">GUEST-OUT (Khách ra)</option>
+          <option value="FIREWALL">Tất cả cảnh báo Firewall</option>
+          <option value="GUEST-TO-STAFF">GUEST-TO-STAFF (Chặn sang Staff)</option>
+          <option value="GUEST-TO-ROUTER">GUEST-TO-ROUTER (Chặn vào Router)</option>
+          <option value="GUEST-BAD-PORT">GUEST-BAD-PORT (Chặn cổng cấm)</option>
+        </select>
+        <input type="search" id="logsSearch" class="logs-search" placeholder="Tìm theo MAC, IP, lý do thoát hoặc đích chặn..." autocomplete="off">
+        <span class="logs-count" id="logsMatchedLabel">0 dòng</span>
+      </div>
+
+      <div class="logs-table-wrap">
+        <table class="logs-table">
+          <thead>
+            <tr>
+              <th>timestamp</th>
+              <th>event_type</th>
+              <th>mac</th>
+              <th>ip</th>
+              <th>cause <span class="th-note">(OUT)</span></th>
+              <th>target <span class="th-note">(Firewall)</span></th>
+            </tr>
+          </thead>
+          <tbody id="logsTableBody">
+            <tr><td colspan="6" class="logs-empty">Đang tải dữ liệu log...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
