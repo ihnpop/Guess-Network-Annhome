@@ -1,0 +1,49 @@
+{
+  "version": 2,
+  "pageSettings": {
+    "title": "Wi-Fi dành cho khách",
+    "bgColor": "#F8FAFC",
+    "bgImage": "/uploads/img_1794562625458_714740.jpeg",
+    "overlay": 0,
+    "cardStyle": "solid",
+    "cardColor": "#0F1C3F",
+    "cardOpacity": 0.8,
+    "accent": "#E2C27A",
+    "maxWidth": 408,
+    "authGate": {
+      "mode": "video",
+      "countdownSeconds": 10,
+      "videoReq": "seconds",
+      "videoSeconds": 10,
+      "targetUrl": "https://www.annhome.vn/"
+    }
+  },
+  "elements": [
+    {
+      "type": "video",
+      "src": "/uploads/vid_1794900723092_397465.mp4",
+      "poster": "",
+      "height": 210,
+      "radius": 16,
+      "fit": "cover",
+      "autoplay": true,
+      "muted": true,
+      "controls": true,
+      "marginBottom": 20,
+      "id": "el_mwkdjqaw6tou"
+    },
+    {
+      "id": "el_footer",
+      "type": "text",
+      "content": "Bằng việc kết nối, bạn đồng ý với điều khoản sử dụng của chúng tôi.",
+      "font": "body",
+      "fontSize": 12,
+      "fontWeight": "400",
+      "color": "#94A3B8",
+      "align": "center",
+      "letterSpacing": 0,
+      "uppercase": false,
+      "marginBottom": 14
+    }
+  ]
+}
