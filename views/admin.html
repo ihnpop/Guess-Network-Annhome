@@ -148,15 +148,15 @@
 
       <div class="logs-stats">
         <div class="log-stat">
-          <span class="log-stat-label">Tổng sự kiện</span>
+          <span class="log-stat-label">Tổng phiên kết nối</span>
           <strong class="log-stat-val" id="logStatTotal">0</strong>
         </div>
         <div class="log-stat log-stat--in">
-          <span class="log-stat-label">Khách vào (GUEST-IN)</span>
+          <span class="log-stat-label">Đang kết nối (Connected)</span>
           <strong class="log-stat-val" id="logStatIn">0</strong>
         </div>
         <div class="log-stat log-stat--out">
-          <span class="log-stat-label">Khách ra (GUEST-OUT)</span>
+          <span class="log-stat-label">Đã thoát (Out)</span>
           <strong class="log-stat-val" id="logStatOut">0</strong>
         </div>
         <div class="log-stat log-stat--alert">
@@ -166,33 +166,67 @@
       </div>
 
       <div class="logs-toolbar">
-        <select id="logsFilterType" class="logs-select" aria-label="Lọc theo loại sự kiện">
-          <option value="">Tất cả sự kiện</option>
-          <option value="GUEST-IN">GUEST-IN (Khách vào)</option>
-          <option value="GUEST-OUT">GUEST-OUT (Khách ra)</option>
-          <option value="FIREWALL">Tất cả cảnh báo Firewall</option>
-          <option value="GUEST-TO-STAFF">GUEST-TO-STAFF (Chặn sang Staff)</option>
-          <option value="GUEST-TO-ROUTER">GUEST-TO-ROUTER (Chặn vào Router)</option>
-          <option value="GUEST-BAD-PORT">GUEST-BAD-PORT (Chặn cổng cấm)</option>
+        <select id="logsFilterType" class="logs-select" aria-label="Lọc theo trạng thái phiên">
+          <option value="">Tất cả trạng thái</option>
+          <option value="Connected">Connected (Đang kết nối)</option>
+          <option value="Out">Out (Đã thoát)</option>
         </select>
-        <input type="search" id="logsSearch" class="logs-search" placeholder="Tìm theo MAC, IP, lý do thoát hoặc đích chặn..." autocomplete="off">
-        <span class="logs-count" id="logsMatchedLabel">0 dòng</span>
+        <input type="search" id="logsSearch" class="logs-search" placeholder="Tìm theo MAC, IP hoặc đích cảnh báo..." autocomplete="off">
+        <span class="logs-count" id="logsMatchedLabel">0 phiên</span>
       </div>
 
       <div class="logs-table-wrap">
         <table class="logs-table">
           <thead>
             <tr>
-              <th>timestamp</th>
-              <th>event_type</th>
-              <th>mac</th>
-              <th>ip</th>
-              <th>cause <span class="th-note">(OUT)</span></th>
-              <th>target <span class="th-note">(Firewall)</span></th>
+              <th>Time</th>
+              <th>Event</th>
+              <th>MAC</th>
+              <th>IP</th>
+              <th>TimeConnect</th>
+              <th class="logs-col-action" aria-label="Chi tiết"></th>
             </tr>
           </thead>
           <tbody id="logsTableBody">
-            <tr><td colspan="6" class="logs-empty">Đang tải dữ liệu log...</td></tr>
+            <tr><td colspan="6" class="logs-empty">Đang tải dữ liệu phiên kết nối...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Session Firewall Detail Popup -->
+  <div class="logs-detail-backdrop" id="sessionDetailModal" role="dialog" aria-modal="true" aria-labelledby="sessionDetailTitle" hidden>
+    <div class="logs-detail-dialog">
+      <header class="logs-detail-head">
+        <div class="logs-detail-title-wrap">
+          <span class="logs-detail-ico" data-icon="shield"></span>
+          <div>
+            <h3 class="logs-detail-title" id="sessionDetailTitle">Chi tiết cảnh báo Firewall</h3>
+            <div class="logs-detail-meta" id="sessionDetailMeta"></div>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" id="sessionDetailCloseBtn" aria-label="Đóng chi tiết"><span data-icon="x"></span></button>
+      </header>
+
+      <div class="logs-detail-filters" id="sessionDetailFilters" role="tablist" aria-label="Lọc loại cảnh báo">
+        <button type="button" class="detail-pill is-active" data-fw-filter="">Tất cả <span class="detail-pill-count" id="detailCntAll">0</span></button>
+        <button type="button" class="detail-pill detail-pill--warn" data-fw-filter="GUEST-BAD-PORT">GUEST-BAD-PORT <span class="detail-pill-count" id="detailCntBadPort">0</span></button>
+        <button type="button" class="detail-pill detail-pill--alert" data-fw-filter="GUEST-TO-ROUTER">GUEST-TO-ROUTER <span class="detail-pill-count" id="detailCntRouter">0</span></button>
+        <button type="button" class="detail-pill detail-pill--alert" data-fw-filter="GUEST-TO-STAFF">GUEST-TO-STAFF <span class="detail-pill-count" id="detailCntStaff">0</span></button>
+      </div>
+
+      <div class="logs-detail-table-wrap">
+        <table class="logs-table logs-detail-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Event</th>
+              <th>Target <span class="th-note">(Firewall)</span></th>
+            </tr>
+          </thead>
+          <tbody id="sessionDetailBody">
+            <tr><td colspan="3" class="logs-empty">Không có cảnh báo tường lửa nào trong phiên này.</td></tr>
           </tbody>
         </table>
       </div>

@@ -178,17 +178,189 @@ function normalizeEvent(input) {
   };
 }
 
+function trimEventList(list) {
+  if (list.length <= env.MAX_GUEST_LOGS) return;
+  // Prefer evicting oldest firewall alerts first so session history (GUEST-IN / GUEST-OUT) stays intact
+  for (let i = list.length - 1; i >= 0 && list.length > env.MAX_GUEST_LOGS; i -= 1) {
+    if (FIREWALL_EVENTS.has(list[i].event_type)) {
+      list.splice(i, 1);
+    }
+  }
+  if (list.length > env.MAX_GUEST_LOGS) {
+    list.length = env.MAX_GUEST_LOGS;
+  }
+}
+
 function addEvent(input) {
   const list = ensureLoaded();
   const normalized = normalizeEvent(input);
   if (!normalized) return null;
 
   list.unshift(normalized);
-  if (list.length > env.MAX_GUEST_LOGS) {
-    list.length = env.MAX_GUEST_LOGS;
-  }
+  trimEventList(list);
   persist();
   return normalized;
+}
+
+function buildSessions(list) {
+  const sessions = [];
+  const activeByMac = new Map();
+  const latestByMac = new Map();
+
+  // Traverse chronologically (oldest -> newest) because stored list is newest-first
+  for (let i = list.length - 1; i >= 0; i -= 1) {
+    const ev = list[i];
+    if (!ev) continue;
+    const mac = normalizeMac(ev.mac);
+    const tsMs = Date.parse(ev.timestamp);
+    const validMs = isNaN(tsMs) ? 0 : tsMs;
+
+    if (ev.event_type === 'GUEST-IN') {
+      if (mac && activeByMac.has(mac)) {
+        const prev = activeByMac.get(mac);
+        prev.status = 'Out';
+        prev.disconnectedAt = ev.timestamp;
+        if (!prev.cause) prev.cause = 'reconnected';
+        prev.durationSec =
+          validMs && prev._startMs ? Math.max(0, Math.floor((validMs - prev._startMs) / 1000)) : 0;
+        activeByMac.delete(mac);
+      }
+
+      const session = {
+        id: `sess_${ev.id || `${validMs}_${sessions.length}`}`,
+        mac: mac || '',
+        ip: ev.ip || '',
+        user: ev.user || '',
+        status: 'Connected',
+        connectedAt: ev.timestamp,
+        disconnectedAt: null,
+        durationSec: null,
+        cause: '',
+        firewallCounts: {
+          total: 0,
+          'GUEST-BAD-PORT': 0,
+          'GUEST-TO-ROUTER': 0,
+          'GUEST-TO-STAFF': 0
+        },
+        firewallEvents: [],
+        _startMs: validMs
+      };
+      sessions.push(session);
+      if (mac) {
+        activeByMac.set(mac, session);
+        latestByMac.set(mac, session);
+      }
+    } else if (ev.event_type === 'GUEST-OUT') {
+      if (mac && activeByMac.has(mac)) {
+        const s = activeByMac.get(mac);
+        s.status = 'Out';
+        s.disconnectedAt = ev.timestamp;
+        s.cause = ev.cause || '';
+        if (!s.ip && ev.ip) s.ip = ev.ip;
+        s.durationSec =
+          validMs && s._startMs ? Math.max(0, Math.floor((validMs - s._startMs) / 1000)) : 0;
+        activeByMac.delete(mac);
+      } else {
+        const orphan = {
+          id: `sess_${ev.id || `${validMs}_${sessions.length}`}`,
+          mac: mac || '',
+          ip: ev.ip || '',
+          user: ev.user || '',
+          status: 'Out',
+          connectedAt: ev.timestamp,
+          disconnectedAt: ev.timestamp,
+          durationSec: 0,
+          cause: ev.cause || '',
+          firewallCounts: {
+            total: 0,
+            'GUEST-BAD-PORT': 0,
+            'GUEST-TO-ROUTER': 0,
+            'GUEST-TO-STAFF': 0
+          },
+          firewallEvents: [],
+          _startMs: validMs
+        };
+        sessions.push(orphan);
+        if (mac) latestByMac.set(mac, orphan);
+      }
+    } else if (FIREWALL_EVENTS.has(ev.event_type)) {
+      const targetSession = (mac && (activeByMac.get(mac) || latestByMac.get(mac))) || null;
+      if (targetSession) {
+        targetSession.firewallEvents.push({
+          id: ev.id,
+          timestamp: ev.timestamp,
+          event_type: ev.event_type,
+          mac: ev.mac,
+          ip: ev.ip,
+          target: ev.target
+        });
+        targetSession.firewallCounts.total += 1;
+        if (Object.prototype.hasOwnProperty.call(targetSession.firewallCounts, ev.event_type)) {
+          targetSession.firewallCounts[ev.event_type] += 1;
+        }
+      }
+    }
+  }
+
+  // Finalize: newest sessions first, newest firewall alerts first inside each session
+  const result = [];
+  for (let i = sessions.length - 1; i >= 0; i -= 1) {
+    const s = sessions[i];
+    s.firewallEvents.reverse();
+    delete s._startMs;
+    result.push(s);
+  }
+  return result;
+}
+
+function listSessions({ status = '', q = '', limit = 200 } = {}) {
+  const list = ensureLoaded();
+  const allSessions = buildSessions(list);
+
+  let totalAlerts = 0;
+  for (const ev of list) {
+    if (FIREWALL_EVENTS.has(ev.event_type)) totalAlerts += 1;
+  }
+
+  const stats = { total: allSessions.length, connected: 0, out: 0, alerts: totalAlerts };
+  for (const s of allSessions) {
+    if (s.status === 'Connected') stats.connected += 1;
+    else if (s.status === 'Out') stats.out += 1;
+  }
+
+  const filterStatus = String(status || '').trim().toLowerCase();
+  const search = String(q || '').trim().toLowerCase();
+  const maxItems = Math.min(Math.max(parseInt(limit, 10) || 200, 1), 1000);
+
+  let filtered = allSessions;
+  if (filterStatus === 'connected') {
+    filtered = filtered.filter((s) => s.status === 'Connected');
+  } else if (filterStatus === 'out') {
+    filtered = filtered.filter((s) => s.status === 'Out');
+  }
+
+  if (search) {
+    filtered = filtered.filter((s) =>
+      (s.mac && s.mac.toLowerCase().includes(search)) ||
+      (s.ip && s.ip.toLowerCase().includes(search)) ||
+      (s.user && s.user.toLowerCase().includes(search)) ||
+      (s.cause && s.cause.toLowerCase().includes(search)) ||
+      (s.status && s.status.toLowerCase().includes(search)) ||
+      s.firewallEvents.some(
+        (fw) =>
+          (fw.event_type && fw.event_type.toLowerCase().includes(search)) ||
+          (fw.target && fw.target.toLowerCase().includes(search))
+      )
+    );
+  }
+
+  return {
+    sessions: filtered.slice(0, maxItems),
+    matched: filtered.length,
+    stats,
+    syslogPort: env.SYSLOG_PORT,
+    serverNow: new Date().toISOString()
+  };
 }
 
 function listEvents({ event_type = '', q = '', limit = 200 } = {}) {
@@ -279,6 +451,8 @@ module.exports = {
   normalizeEvent,
   addEvent,
   listEvents,
+  buildSessions,
+  listSessions,
   clearEvents,
   startSyslogServer,
   stopSyslogServer

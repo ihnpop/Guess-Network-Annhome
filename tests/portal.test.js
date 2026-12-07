@@ -9,6 +9,7 @@ const env = require('../src/config/env');
 const { createApp } = require('../src/app');
 const { validatePortalConfig } = require('../src/validators/portalValidator');
 const { safeEqual } = require('../src/middleware/auth');
+const { buildSessions } = require('../src/services/guestLogService');
 
 let server;
 let baseUrl;
@@ -134,5 +135,45 @@ describe('Senior Architect Suite — Portal API & Security', () => {
     assert.equal(safeEqual('secret_a', 'secret_a'), true);
     assert.equal(safeEqual('secret_a', 'secret_b'), false);
     assert.equal(safeEqual('secret_a', 'short'), false);
+  });
+
+  it('buildSessions pairs GUEST-IN/OUT into Connected/Out sessions and attaches firewall alerts', () => {
+    // Stored newest-first (same order as guest-logs.json)
+    const raw = [
+      { id: 'e5', timestamp: '2026-12-07T10:15:00+07:00', event_type: 'GUEST-BAD-PORT', mac: 'AA:BB:CC:DD:EE:01', ip: '10.2.20.11', target: '8.8.8.8:853 (TCP)' },
+      { id: 'e4', timestamp: '2026-12-07T10:10:00+07:00', event_type: 'GUEST-IN', mac: 'AA:BB:CC:DD:EE:01', ip: '10.2.20.11', user: 'T-AA:BB:CC:DD:EE:01' },
+      { id: 'e3', timestamp: '2026-12-07T09:05:30+07:00', event_type: 'GUEST-OUT', mac: 'AA:BB:CC:DD:EE:01', ip: '10.2.20.11', cause: 'keepalive timeout' },
+      { id: 'e2', timestamp: '2026-12-07T09:02:00+07:00', event_type: 'GUEST-TO-ROUTER', mac: 'AA:BB:CC:DD:EE:01', ip: '10.2.20.11', target: '10.2.20.1 (ICMP)' },
+      { id: 'e1', timestamp: '2026-12-07T09:00:00+07:00', event_type: 'GUEST-IN', mac: 'AA:BB:CC:DD:EE:01', ip: '10.2.20.11', user: 'T-AA:BB:CC:DD:EE:01' }
+    ];
+    const sessions = buildSessions(raw);
+    assert.equal(sessions.length, 2);
+
+    // Newest session (still Connected)
+    assert.equal(sessions[0].status, 'Connected');
+    assert.equal(sessions[0].mac, 'AA:BB:CC:DD:EE:01');
+    assert.equal(sessions[0].durationSec, null);
+    assert.equal(sessions[0].firewallCounts.total, 1);
+    assert.equal(sessions[0].firewallCounts['GUEST-BAD-PORT'], 1);
+
+    // Earlier session (closed as Out with exact duration 330s)
+    assert.equal(sessions[1].status, 'Out');
+    assert.equal(sessions[1].durationSec, 330);
+    assert.equal(sessions[1].cause, 'keepalive timeout');
+    assert.equal(sessions[1].firewallCounts.total, 1);
+    assert.equal(sessions[1].firewallCounts['GUEST-TO-ROUTER'], 1);
+  });
+
+  it('GET /api/wifi/guest-sessions enforces auth and returns sessions payload', async () => {
+    const unauth = await request('/api/wifi/guest-sessions');
+    assert.equal(unauth.status, 401);
+
+    const auth = await request('/api/wifi/guest-sessions', {
+      headers: { Authorization: adminAuthHeader }
+    });
+    assert.equal(auth.status, 200);
+    assert.ok(Array.isArray(auth.json.sessions));
+    assert.equal(typeof auth.json.serverNow, 'string');
+    assert.equal(typeof auth.json.stats.connected, 'number');
   });
 });

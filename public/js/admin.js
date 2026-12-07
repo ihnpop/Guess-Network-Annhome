@@ -36,7 +36,8 @@
     terminal: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
     refresh: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
     plug: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
-    video: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>'
+    video: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+    shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/>'
   };
 
   function ico(name) {
@@ -1043,9 +1044,14 @@
     });
   }
 
-  // ---------------------------------------------------------------- system logs modal
+  // ---------------------------------------------------------------- system logs modal (sessions + detail popup)
   var logsTimer = null;
+  var liveDurationTimer = null;
   var logsSearchTimer = null;
+  var serverClockOffsetMs = 0;
+  var sessionsById = Object.create(null);
+  var activeDetailSessionId = null;
+  var activeDetailFwFilter = '';
 
   function formatLogTime(ts) {
     if (!ts) return '—';
@@ -1056,20 +1062,143 @@
       ' · ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
   }
 
-  function badgeClass(eventType) {
-    if (eventType === 'GUEST-IN') return 'ev-badge ev-badge--in';
-    if (eventType === 'GUEST-OUT') return 'ev-badge ev-badge--out';
+  function formatDuration(totalSec) {
+    var sec = Math.max(0, Math.floor(Number(totalSec) || 0));
+    var hPart = Math.floor(sec / 3600);
+    var mPart = Math.floor((sec % 3600) / 60);
+    var sPart = sec % 60;
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    return pad(hPart) + ':' + pad(mPart) + ':' + pad(sPart);
+  }
+
+  function computeLiveSeconds(connectedAtIso) {
+    var startMs = Date.parse(connectedAtIso);
+    if (isNaN(startMs)) return 0;
+    var nowServerMs = Date.now() - serverClockOffsetMs;
+    return Math.max(0, Math.floor((nowServerMs - startMs) / 1000));
+  }
+
+  function tickLiveDurations() {
+    document.querySelectorAll('[data-live-connected-at]').forEach(function (el) {
+      var ts = el.getAttribute('data-live-connected-at');
+      if (ts) el.textContent = formatDuration(computeLiveSeconds(ts));
+    });
+  }
+
+  function startLiveDurationTicker() {
+    if (liveDurationTimer) return;
+    liveDurationTimer = setInterval(tickLiveDurations, 1000);
+  }
+
+  function stopLiveDurationTicker() {
+    if (liveDurationTimer) { clearInterval(liveDurationTimer); liveDurationTimer = null; }
+  }
+
+  function sessionBadge(status, cause) {
+    var isConn = status === 'Connected';
+    var cls = isConn ? 'ev-badge ev-badge--in ev-badge--connected' : 'ev-badge ev-badge--out';
+    var title = !isConn && cause ? ('Lý do thoát: ' + cause) : '';
+    return h('span', { class: cls, title: title }, [
+      h('span', { class: 'ev-dot', 'aria-hidden': 'true' }),
+      document.createTextNode(isConn ? 'Connected' : 'Out')
+    ]);
+  }
+
+  function firewallBadgeClass(eventType) {
     if (eventType === 'GUEST-BAD-PORT') return 'ev-badge ev-badge--warn';
     return 'ev-badge ev-badge--alert';
   }
 
-  function renderLogsTable(data) {
-    var stats = data.stats || { total: 0, in: 0, out: 0, alerts: 0 };
+  function renderDetailModal(session) {
+    if (!session) return;
+    var counts = session.firewallCounts || {
+      total: 0,
+      'GUEST-BAD-PORT': 0,
+      'GUEST-TO-ROUTER': 0,
+      'GUEST-TO-STAFF': 0
+    };
+
+    var meta = $('#sessionDetailMeta');
+    meta.innerHTML = '';
+    var isConn = session.status === 'Connected';
+    var durEl = h('span', {
+      class: 'detail-meta-chip' + (isConn ? ' logs-timeconnect--live' : ''),
+      text: 'TimeConnect: ' + (isConn ? formatDuration(computeLiveSeconds(session.connectedAt)) : formatDuration(session.durationSec))
+    });
+    if (isConn) {
+      durEl.textContent = formatDuration(computeLiveSeconds(session.connectedAt));
+      durEl.setAttribute('data-live-connected-at', session.connectedAt);
+    }
+
+    meta.appendChild(sessionBadge(session.status, session.cause));
+    meta.appendChild(h('span', { class: 'detail-meta-chip', text: 'MAC: ' + (session.mac || '—') }));
+    meta.appendChild(h('span', { class: 'detail-meta-chip', text: 'IP: ' + (session.ip || '—') }));
+    meta.appendChild(isConn
+      ? h('span', { class: 'detail-meta-chip' }, [document.createTextNode('TimeConnect: '), durEl])
+      : durEl);
+    if (!isConn && session.cause) {
+      meta.appendChild(h('span', { class: 'detail-meta-chip', text: 'Thoát: ' + session.cause }));
+    }
+
+    $('#detailCntAll').textContent = counts.total || 0;
+    $('#detailCntBadPort').textContent = counts['GUEST-BAD-PORT'] || 0;
+    $('#detailCntRouter').textContent = counts['GUEST-TO-ROUTER'] || 0;
+    $('#detailCntStaff').textContent = counts['GUEST-TO-STAFF'] || 0;
+
+    document.querySelectorAll('#sessionDetailFilters .detail-pill').forEach(function (pill) {
+      pill.classList.toggle('is-active', (pill.dataset.fwFilter || '') === activeDetailFwFilter);
+    });
+
+    var tbody = $('#sessionDetailBody');
+    tbody.innerHTML = '';
+    var events = (session.firewallEvents || []).filter(function (fw) {
+      return !activeDetailFwFilter || fw.event_type === activeDetailFwFilter;
+    });
+
+    if (!events.length) {
+      var emptyMsg = activeDetailFwFilter
+        ? ('Không có cảnh báo ' + activeDetailFwFilter + ' trong phiên này.')
+        : 'Thiết bị này không có cảnh báo tường lửa nào trong phiên.';
+      tbody.appendChild(h('tr', null, [
+        h('td', { colspan: 3, class: 'logs-empty', text: emptyMsg })
+      ]));
+      return;
+    }
+
+    events.forEach(function (fw) {
+      tbody.appendChild(h('tr', null, [
+        h('td', { class: 'logs-mono', text: formatLogTime(fw.timestamp), title: fw.timestamp || '' }),
+        h('td', null, [h('span', { class: firewallBadgeClass(fw.event_type), text: fw.event_type || '—' })]),
+        h('td', { class: fw.target ? 'logs-mono logs-target' : 'logs-muted', text: fw.target || '—' })
+      ]));
+    });
+  }
+
+  function openDetailModal(sessionId) {
+    var session = sessionsById[sessionId];
+    if (!session) return;
+    activeDetailSessionId = sessionId;
+    activeDetailFwFilter = '';
+    renderDetailModal(session);
+    $('#sessionDetailModal').hidden = false;
+  }
+
+  function closeDetailModal() {
+    $('#sessionDetailModal').hidden = true;
+    activeDetailSessionId = null;
+  }
+
+  function renderSessionsTable(data) {
+    if (data.serverNow) {
+      var srvMs = Date.parse(data.serverNow);
+      if (!isNaN(srvMs)) serverClockOffsetMs = Date.now() - srvMs;
+    }
+
+    var stats = data.stats || { total: 0, connected: 0, out: 0, alerts: 0 };
     $('#logStatTotal').textContent = stats.total;
-    $('#logStatIn').textContent = stats.in;
+    $('#logStatIn').textContent = stats.connected;
     $('#logStatOut').textContent = stats.out;
     $('#logStatAlert').textContent = stats.alerts;
-    $('#logsMatchedLabel').textContent = (data.matched || 0) + ' dòng';
 
     var host = location.hostname || '<IP_SERVER>';
     var origin = location.origin;
@@ -1079,56 +1208,95 @@
       'POST ' + origin + '/api/wifi/guest-events?key=<API_KEY>\n' +
       'Content-Type: application/json\n\n' +
       '{\n' +
-      '  "timestamp": "2026-12-02T13:53:15+07:00",\n' +
-      '  "event_type": "GUEST-OUT",\n' +
-      '  "ip": "10.2.20.196",\n' +
-      '  "mac": "42:63:BC:A9:F9:C5",\n' +
-      '  "cause": "keepalive timeout"\n' +
+      '  "timestamp": "2026-12-07T09:30:00+07:00",\n' +
+      '  "event_type": "GUEST-IN",\n' +
+      '  "ip": "10.2.20.194",\n' +
+      '  "mac": "3E:7C:95:97:CC:E2"\n' +
       '}';
     $('#logsSyslogSnippet').textContent =
-      '/system logging action add name=web_log target=remote remote=' + host + ' remote-port=' + syslogPort + '\n' +
-      '/system logging add topics=script,info action=web_log\n' +
-      '/system logging add topics=firewall,info action=web_log';
+      '/system logging action add name=weblog target=remote remote=' + host + ' remote-port=' + syslogPort + '\n' +
+      '/system logging add topics=script,info action=weblog\n' +
+      '/system logging add topics=firewall,info action=weblog';
 
     var tbody = $('#logsTableBody');
     tbody.innerHTML = '';
-    var items = data.items || [];
-    if (!items.length) {
+    sessionsById = Object.create(null);
+
+    var sessions = data.sessions || [];
+    $('#logsMatchedLabel').textContent = (data.matched || sessions.length) + ' phiên';
+
+    if (!sessions.length) {
       tbody.appendChild(h('tr', null, [
-        h('td', { colspan: 6, class: 'logs-empty', text: 'Chưa có dữ liệu log nào khớp bộ lọc. Hãy bấm "Cách nối MikroTik" để đẩy log từ router về đây.' })
+        h('td', { colspan: 6, class: 'logs-empty', text: 'Chưa có phiên kết nối Wi-Fi Guest nào khớp bộ lọc.' })
       ]));
+      if (activeDetailSessionId) closeDetailModal();
       return;
     }
 
-    items.forEach(function (ev) {
-      var tr = h('tr', null, [
-        h('td', { class: 'logs-mono', text: formatLogTime(ev.timestamp), title: ev.timestamp || '' }),
-        h('td', null, [h('span', { class: badgeClass(ev.event_type), text: ev.event_type || '—' })]),
-        h('td', { class: 'logs-mono', text: ev.mac || '—' }),
-        h('td', { class: 'logs-mono', text: ev.ip || '—' }),
-        h('td', { class: ev.cause ? 'logs-cause' : 'logs-muted', text: ev.cause || '—' }),
-        h('td', { class: ev.target ? 'logs-mono logs-target' : 'logs-muted', text: ev.target || '—' })
+    sessions.forEach(function (sess) {
+      sessionsById[sess.id] = sess;
+      var isConn = sess.status === 'Connected';
+      var alertCount = (sess.firewallCounts && sess.firewallCounts.total) || 0;
+
+      var durationNode = h('span', {
+        class: 'logs-timeconnect' + (isConn ? ' logs-timeconnect--live' : ''),
+        text: isConn ? formatDuration(computeLiveSeconds(sess.connectedAt)) : formatDuration(sess.durationSec),
+        title: isConn ? 'Đang đếm thời gian thực từ lúc kết nối' : ('Tổng thời gian kết nối' + (sess.cause ? ' (' + sess.cause + ')' : ''))
+      });
+      if (isConn) {
+        durationNode.setAttribute('data-live-connected-at', sess.connectedAt);
+      }
+
+      var detailBtn = h('button', {
+        type: 'button',
+        class: 'logs-detail-btn',
+        'aria-label': 'Xem chi tiết cảnh báo Firewall của ' + (sess.mac || 'thiết bị'),
+        onclick: function () { openDetailModal(sess.id); }
+      }, [
+        ico('shield'),
+        h('span', { text: 'Chi tiết' }),
+        h('span', {
+          class: 'logs-detail-badge ' + (alertCount > 0 ? 'logs-detail-badge--alert' : 'logs-detail-badge--clean'),
+          text: String(alertCount)
+        })
       ]);
-      tbody.appendChild(tr);
+
+      tbody.appendChild(h('tr', null, [
+        h('td', { class: 'logs-mono', text: formatLogTime(sess.connectedAt), title: sess.connectedAt || '' }),
+        h('td', null, [sessionBadge(sess.status, sess.cause)]),
+        h('td', { class: 'logs-mono', text: sess.mac || '—' }),
+        h('td', { class: 'logs-mono', text: sess.ip || '—' }),
+        h('td', null, [durationNode]),
+        h('td', { class: 'logs-action-cell' }, [detailBtn])
+      ]));
     });
+
+    // Keep open Detail Popup synced live on 5s auto-refresh
+    if (activeDetailSessionId) {
+      if (sessionsById[activeDetailSessionId]) {
+        renderDetailModal(sessionsById[activeDetailSessionId]);
+      } else {
+        closeDetailModal();
+      }
+    }
   }
 
   function fetchLogs(silent) {
-    var type = $('#logsFilterType').value;
+    var status = $('#logsFilterType').value;
     var q = $('#logsSearch').value.trim();
     var params = new URLSearchParams();
-    if (type) params.set('event_type', type);
+    if (status) params.set('status', status);
     if (q) params.set('q', q);
     params.set('limit', '300');
 
-    return fetch('/api/wifi/guest-events?' + params.toString(), { cache: 'no-store' })
+    return fetch('/api/wifi/guest-sessions?' + params.toString(), { cache: 'no-store' })
       .then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       })
-      .then(renderLogsTable)
+      .then(renderSessionsTable)
       .catch(function () {
-        if (!silent) toast('Không tải được log hệ thống', 'error');
+        if (!silent) toast('Không tải được danh sách phiên kết nối', 'error');
       });
   }
 
@@ -1148,11 +1316,14 @@
     $('#logsModal').hidden = false;
     fetchLogs(false);
     syncLogsPolling();
+    startLiveDurationTicker();
   }
 
   function closeLogsModal() {
+    closeDetailModal();
     $('#logsModal').hidden = true;
     stopLogsPolling();
+    stopLiveDurationTicker();
   }
 
   function setupLogsModal() {
@@ -1163,9 +1334,29 @@
     $('#logsModal').addEventListener('click', function (ev) {
       if (ev.target === $('#logsModal')) closeLogsModal();
     });
-    document.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Escape' && !$('#logsModal').hidden) closeLogsModal();
+
+    $('#sessionDetailCloseBtn').addEventListener('click', closeDetailModal);
+    $('#sessionDetailModal').addEventListener('click', function (ev) {
+      if (ev.target === $('#sessionDetailModal')) closeDetailModal();
     });
+    document.querySelectorAll('#sessionDetailFilters .detail-pill').forEach(function (pill) {
+      pill.addEventListener('click', function () {
+        activeDetailFwFilter = pill.dataset.fwFilter || '';
+        if (activeDetailSessionId && sessionsById[activeDetailSessionId]) {
+          renderDetailModal(sessionsById[activeDetailSessionId]);
+        }
+      });
+    });
+
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape') return;
+      if (!$('#sessionDetailModal').hidden) {
+        closeDetailModal();
+        return;
+      }
+      if (!$('#logsModal').hidden) closeLogsModal();
+    });
+
     $('#logsRefreshBtn').addEventListener('click', function () { fetchLogs(false); });
     $('#logsAutoRefresh').addEventListener('change', syncLogsPolling);
     $('#logsFilterType').addEventListener('change', function () { fetchLogs(false); });
@@ -1181,7 +1372,7 @@
       if (!confirm('Xóa toàn bộ log Wi-Fi Guest đã lưu trên máy chủ?')) return;
       fetch('/api/wifi/guest-events', { method: 'DELETE' })
         .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
-        .then(function () { toast('Đã xóa toàn bộ log'); fetchLogs(true); })
+        .then(function () { closeDetailModal(); toast('Đã xóa toàn bộ log'); fetchLogs(true); })
         .catch(function () { toast('Không xóa được log', 'error'); });
     });
   }

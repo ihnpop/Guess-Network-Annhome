@@ -68,6 +68,20 @@ router.post('/upload', requireAdmin, writeLimiter, uploadSingleImage, (req, res,
 });
 
 /**
+ * List aggregated Wi-Fi Guest connection sessions (Connected / Out + attached Firewall alerts).
+ * Supports ?status=Connected|Out&q=...&limit=200
+ */
+router.get('/wifi/guest-sessions', requireAdmin, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const data = guestLogService.listSessions({
+    status: req.query.status,
+    q: req.query.q,
+    limit: req.query.limit
+  });
+  res.json(data);
+});
+
+/**
  * List Wi-Fi Guest system logs (Admin only).
  * Supports ?event_type=GUEST-IN|GUEST-OUT|FIREWALL|GUEST-TO-STAFF|...&q=...&limit=200
  */
