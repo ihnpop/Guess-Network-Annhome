@@ -15,6 +15,7 @@
     {
       "id": "el_eyebrow",
       "type": "text",
+      "marginBottom": 10,
       "content": "Wi-Fi dành cho khách",
       "font": "body",
       "fontSize": 12,
@@ -22,12 +23,12 @@
       "color": "#E2C27A",
       "align": "center",
       "letterSpacing": 0.22,
-      "uppercase": true,
-      "marginBottom": 10
+      "uppercase": true
     },
     {
       "id": "el_title",
       "type": "text",
+      "marginBottom": 10,
       "content": "Chào mừng quý khách",
       "font": "body",
       "fontSize": 34,
@@ -35,12 +36,12 @@
       "color": "#F8FAFC",
       "align": "center",
       "letterSpacing": 0,
-      "uppercase": false,
-      "marginBottom": 10
+      "uppercase": false
     },
     {
       "id": "el_subtitle",
       "type": "text",
+      "marginBottom": 28,
       "content": "Internet tốc độ cao, miễn phí trong suốt thời gian bạn ở đây.",
       "font": "body",
       "fontSize": 15,
@@ -48,36 +49,22 @@
       "color": "#CBD5E1",
       "align": "center",
       "letterSpacing": 0,
-      "uppercase": false,
-      "marginBottom": 28
+      "uppercase": false
     },
     {
       "id": "el_connect",
       "type": "login_button",
-      "label": "Kết nối Wi-Fi miễn phí",
+      "marginBottom": 12,
+      "label": "Ấn để kết nối",
       "icon": "wifi",
       "mode": "trial",
       "username": "",
       "password": "",
-      "targetUrl": "",
-      "variant": "solid",
-      "bg": "#E2C27A",
-      "color": "#0B1530",
-      "radius": 14,
-      "marginBottom": 20
-    },
-    {
-      "id": "el_footer",
-      "type": "text",
-      "content": "Bằng việc kết nối, bạn đồng ý với điều khoản sử dụng của chúng tôi.",
-      "font": "body",
-      "fontSize": 12,
-      "fontWeight": "400",
-      "color": "#94A3B8",
-      "align": "center",
-      "letterSpacing": 0,
-      "uppercase": false,
-      "marginBottom": 0
+      "targetUrl": "https://annhome.vn",
+      "variant": "outline",
+      "bg": "#F8FAFC",
+      "color": "#F8FAFC",
+      "radius": 14
     }
   ]
 }

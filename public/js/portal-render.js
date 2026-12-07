@@ -126,6 +126,21 @@
       return img;
     },
 
+    video: function (c) {
+      var vid = el('video', 'pr-img');
+      vid.src = c.src || '';
+      if (c.poster) vid.poster = c.poster;
+      vid.playsInline = true;
+      vid.muted = c.muted !== false;
+      vid.controls = c.controls !== false;
+      if (c.autoplay) vid.autoplay = true;
+      vid.style.width = '100%';
+      vid.style.height = num(c.height, 210) + 'px';
+      vid.style.borderRadius = num(c.radius != null ? c.radius : c.borderRadius, 16) + 'px';
+      vid.style.objectFit = c.fit || c.objectFit || 'cover';
+      return vid;
+    },
+
     login_button: function (c, opts) {
       var btn = buildButton(c, opts);
       btn.addEventListener('click', function (e) {

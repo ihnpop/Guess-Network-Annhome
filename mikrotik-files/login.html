@@ -1,13 +1,31 @@
 <!DOCTYPE html>
-<html>
+<html lang="vi">
 <head>
-    <meta charset="utf-8">
-    <meta http-equiv="refresh" content="0; url=http://<IP-HOAC-DOMAIN-CUA-SERVER>:3000/?link-login-only=$(link-login-only)&link-orig=$(link-orig)&mac=$(mac)&ip=$(ip)&error=$(error)">
-    <title>Đang chuyển hướng đến cổng chào Wi-Fi...</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="pragma" content="no-cache">
+  <meta http-equiv="expires" content="-1">
+  <meta http-equiv="refresh" content="0; url=http://192.168.56.1/portal?link-login-only=$(link-login-only)&link-orig=$(link-orig)&mac=$(mac)&ip=$(ip)&error=$(error)">
+  <title>Cổng chào Wi-Fi Ann Home</title>
 </head>
-<body style="background:#0f172a; color:#fff; font-family:sans-serif; text-align:center; padding-top:20%;">
-    <p>Đang chuyển hướng đến cổng kết nối Wi-Fi, vui lòng chờ trong giây lát...</p>
-    <p><small>Nếu trang không tự chuyển, hãy <a href="http://<IP-HOAC-DOMAIN-CUA-SERVER>:3000/?link-login-only=$(link-login-only)&link-orig=$(link-orig)&mac=$(mac)&ip=$(ip)&error=$(error)" style="color:#38bdf8;">bấm vào đây</a>.</small></p>
+<body style="background:#0b1530;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:20% 16px;">
+  <form id="redirect" action="http://192.168.56.1/portal" method="get">
+    <input type="hidden" name="link-login-only" value="$(link-login-only)">
+    <input type="hidden" name="link-orig" value="$(link-orig)">
+    <input type="hidden" name="mac" value="$(mac)">
+    <input type="hidden" name="ip" value="$(ip)">
+    <input type="hidden" name="error" value="$(error)">
+    <h2 style="color:#e2c27a;">ANN HOME WI-FI</h2>
+    <p>Đang chuyển hướng tới trang đăng nhập Wi-Fi...</p>
+    <div style="margin-top:24px;">
+      <button type="submit" style="padding:14px 28px;font-size:16px;background:#e2c27a;color:#0b1530;border:none;border-radius:12px;font-weight:bold;cursor:pointer;">
+        Bấm vào đây để đăng nhập
+      </button>
+    </div>
+  </form>
+  
+  <script>
+    try { document.getElementById('redirect').submit(); } catch(e) {}
+  </script>
 </body>
 </html>
-

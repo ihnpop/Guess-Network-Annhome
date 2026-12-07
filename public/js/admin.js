@@ -35,7 +35,8 @@
     pointer: '<path d="M12.586 12.586 19 19"/><path d="M3.688 3.037a.497.497 0 0 0-.651.651l6.5 15.999a.501.501 0 0 0 .947-.062l1.569-6.083a2 2 0 0 1 1.448-1.479l6.124-1.579a.5.5 0 0 0 .063-.947z"/>',
     terminal: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
     refresh: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
-    plug: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>'
+    plug: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+    video: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>'
   };
 
   function ico(name) {
@@ -70,6 +71,7 @@
   var TYPE_META = {
     text: { name: 'Văn bản', icon: 'type' },
     image: { name: 'Hình ảnh', icon: 'image' },
+    video: { name: 'Video', icon: 'video' },
     login_button: { name: 'Nút kết nối', icon: 'wifi', gold: true },
     voucher_form: { name: 'Ô đăng nhập', icon: 'ticket', gold: true },
     link_button: { name: 'Nút liên kết', icon: 'link' },
@@ -125,12 +127,13 @@
     switch (e.type) {
       case 'text': s = e.content; break;
       case 'image': s = e.alt || 'Hình ảnh'; break;
+      case 'video': s = e.alt || 'Video'; break;
       case 'login_button': case 'link_button': s = e.label; break;
       case 'voucher_form': s = e.mode === 'userpass' ? 'Tài khoản + mật khẩu' : (e.label || 'Mã voucher'); break;
       case 'divider': s = e.label || 'Đường kẻ'; break;
       case 'spacer': s = (e.height || 24) + 'px'; break;
     }
-    s = String(s || TYPE_META[e.type].name).replace(/\s+/g, ' ').trim();
+    s = String(s || (TYPE_META[e.type] && TYPE_META[e.type].name) || e.type || 'Thành phần').replace(/\s+/g, ' ').trim();
     return s.length > 38 ? s.slice(0, 37) + '…' : s;
   }
 

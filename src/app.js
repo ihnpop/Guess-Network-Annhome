@@ -29,6 +29,11 @@ function createApp() {
   // Self-hosted fonts (vital for offline / pre-login captive portal guests)
   app.use('/fonts', express.static(env.FONTS_DIR, { maxAge: '30d', immutable: true }));
 
+  // Guest Captive Portal route alias (/portal -> public/index.html)
+  app.get(['/portal', '/portal/'], (req, res) => {
+    res.sendFile(path.join(env.PUBLIC_DIR, 'index.html'));
+  });
+
   // Static guest portal assets
   app.use(express.static(env.PUBLIC_DIR, { index: 'index.html' }));
 
